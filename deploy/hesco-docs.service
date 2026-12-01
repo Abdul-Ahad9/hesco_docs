@@ -1,0 +1,13 @@
+# /etc/systemd/system/hesco-docs.service
+[Unit]
+Description=HESCO Document Maker
+After=network.target
+
+[Service]
+User=hesco
+WorkingDirectory=/opt/hesco-docs
+ExecStart=/opt/hesco-docs/.venv/bin/streamlit run app.py --server.address 127.0.0.1 --server.port 8501 --server.headless true
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,19 @@
+{
+  "voucher_no": "", "dated": "",
+  "division": "Civil Works Division", "sub_division": "S/Division -I Civil",
+  "pay_by_me": "Mr. Nazir Ahmed Nizamani / Supervisor (Colony) HESCO Hyd.",
+  "paid_through": "the Executive Engineer (CWD) HESCO, Hyderabad",
+  "purpose": "For Unforeseen expenditures incurred to meet the routine misc. repair and maintenance works and services are as follows:",
+  "groups": [
+    {"description": "Approval for laying new water supply pipeline for 132 KV Colony Qasimabad", "entries": [
+      {"date": "27.10.26", "cm_no": "9935", "firm": "Wali Sanitary, Saddar Hyd.", "amount": 25690},
+      {"date": "28.10.26", "cm_no": "-", "firm": "Ali Jan Building Material, Giddu Chowk, Hussainabad Hyd.", "amount": 4800},
+      {"date": "28.10.26", "cm_no": "-", "firm": "Payment Hand Receipt of Hiring Labour *(N.I.C. copy attached)*", "amount": 24810}]},
+    {"description": "Approval for purchase of elect. items to attend official complaints in Power Wing Colony", "entries": [
+      {"date": "24.11.26", "cm_no": "474", "firm": "Famous Elect. Store, Chotki Gitti, Hyd.", "amount": 18530}]},
+    {"description": "Approval for purchase of 1 HP motor along with sanitary items for Flat No. D-37 to 42", "entries": [
+      {"date": "27.11.26", "cm_no": "02", "firm": "Shabbir & Sons, Shop No. 26, Qaimkhani Shopping Centre, Qazi Abad, Ayub Road, Hyd.", "amount": 14000},
+      {"date": "30.11.26", "cm_no": "9960", "firm": "Wali Sanitary, Saddar Hyd.", "amount": 15650}]}
+  ],
+  "signatory": "Supervisor (Civil)"
+}

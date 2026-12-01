@@ -1,0 +1,101 @@
+{
+  "_how_to_edit": [
+    "authorities: lowest first. 'id' is used in 'limits' below; 'title' is what is printed in the noting.",
+    "limits: per-case limit in rupees for each authority id. Use \"full\" for Full Powers. Leave an authority out if it has no power under that clause.",
+    "yearly_budget: null = no yearly limit. A number = budget for the whole office for one financial year (1 July - 30 June).",
+    "Limits below are the REVISED (last) column of the book. Yearly budgets are DUMMY numbers until Accounts confirms them."
+  ],
+  "authorities": [
+    {"id": "SDO",     "title": "Sub-Divisional Officer",        "book_level": "SDO, RO & equivalent"},
+    {"id": "XEN",     "title": "Executive Engineer (CWD)",      "book_level": "XEN & equivalent"},
+    {"id": "MANAGER", "title": "Manager (Civil)",               "book_level": "Manager, SE & equivalent"},
+    {"id": "CSCM",    "title": "Chief Supply Chain Management", "book_level": "CE & equivalent"},
+    {"id": "CEO",     "title": "Chief Executive Officer",       "book_level": "CEO"}
+  ],
+  "clauses": [
+    {
+      "clause": "2.1.1",
+      "nature": "Administrative approval of works",
+      "limits": {"MANAGER": 10000000, "CSCM": 30000000},
+      "yearly_budget": null,
+      "note": "GM Concerned: 50 Million (BoD 261st meeting, 28.06.2025)"
+    },
+    {
+      "clause": "2.1.2",
+      "nature": "Technical sanction of works",
+      "limits": {"XEN": 10000000, "MANAGER": 20000000, "CSCM": 50000000},
+      "yearly_budget": null,
+      "note": "GM Concerned: 100 Million (BoD 261st meeting, 28.06.2025)"
+    },
+    {
+      "clause": "2.1.3",
+      "nature": "Administrative approval of construction of buildings",
+      "limits": {"MANAGER": 10000000, "CSCM": 20000000, "CEO": "full"},
+      "yearly_budget": null,
+      "note": "GM Concerned: 30 Million (BoD 261st meeting, 28.06.2025)"
+    },
+    {
+      "clause": "10.18",
+      "nature": "Purchase of service postage stamps",
+      "limits": {"SDO": 5000, "XEN": 10000, "MANAGER": 20000, "CSCM": "full", "CEO": "full"},
+      "yearly_budget": 50000,
+      "note": "Yearly budget is a DUMMY figure"
+    },
+    {
+      "clause": "10.20",
+      "nature": "Other contingent expenditure not covered under specific items (non-recurring)",
+      "limits": {"SDO": 5000, "XEN": 10000, "MANAGER": 30000, "CSCM": 50000, "CEO": "full"},
+      "yearly_budget": 500000,
+      "note": "In each case. GM / DG HR & Admn: 1 lac in each case. Yearly budget is a DUMMY figure"
+    },
+    {
+      "clause": "10.21",
+      "nature": "Purchase of computers, laptop, printer / plotter and computer related equipment with / without software",
+      "limits": {"MANAGER": 100000, "CSCM": 300000},
+      "yearly_budget": 1000000,
+      "note": "GM Concerned & DG HR & Admn: 0.5 Million. Yearly budget is a DUMMY figure"
+    },
+    {
+      "clause": "10.22",
+      "nature": "Purchase of software with license / renewal of license",
+      "limits": {"MANAGER": 25000, "CSCM": 50000},
+      "yearly_budget": 200000,
+      "note": "GM Concerned & DG HR & Admn: 0.1 Million. Yearly budget is a DUMMY figure"
+    },
+    {
+      "clause": "15.3(i)",
+      "nature": "Serving meals / light refreshment to noteable persons attending gatherings / informal meetings / open kachehry",
+      "limits": {"MANAGER": 20000, "CSCM": 50000},
+      "yearly_budget": 200000,
+      "note": "In each case. Yearly budget is a DUMMY figure"
+    },
+    {
+      "clause": "15.4",
+      "nature": "Celebrations for the days of national / religious importance or any other international day",
+      "limits": {"CSCM": 100000},
+      "yearly_budget": 300000,
+      "note": "In each case. GM Concerned: 0.15 Million. Yearly budget is a DUMMY figure"
+    },
+    {
+      "clause": "15.5(ii)",
+      "nature": "Hospitality expenses for guests / visitors from public / private institutions, study tour, media, writers, film producers etc.",
+      "limits": {"MANAGER": 30000, "CSCM": 50000},
+      "yearly_budget": 200000,
+      "note": "In each case. Yearly budget is a DUMMY figure"
+    },
+    {
+      "clause": "15.15",
+      "nature": "Rental for heavy machinery like gantry crane and tower crane etc. to contractors for the construction of the projects",
+      "limits": {"CSCM": 2000000},
+      "yearly_budget": null,
+      "note": "GM Concerned: 5 Million"
+    },
+    {
+      "clause": "15.17.3",
+      "nature": "Refreshment to trainees (other than mandatory trainings)",
+      "limits": {"CSCM": 100000},
+      "yearly_budget": 300000,
+      "note": "Manager CTC and Principal RTC: 0.05 Million. Yearly budget is a DUMMY figure"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "date": "",
+  "receiver_name": "Rahbar Ali",
+  "father_name": "Barkat Ali",
+  "cnic": "",
+  "payer_text": "Mr. Nazir Ahmed, Supervisor Civil, HESCO, Power Wing Colony, Hyderabad",
+  "work_text": "carrying out excavation and refilling work for laying new water supply pipeline at 132 KV Colony, Qasimabad",
+  "rows": [
+    {"description": "Labour charges", "labourers": 4, "days": 2, "rate": 1654},
+    {"description": "Labour charges", "labourers": 7, "days": 1, "rate": 1654}
+  ],
+  "payer_signature_name": "Nazir Ahmed (Civil Supervisor)"
+}

@@ -1,0 +1,4 @@
+# /etc/caddy/Caddyfile  (Caddy gives you HTTPS automatically)
+docs.your-domain.com {
+    reverse_proxy 127.0.0.1:8501
+}

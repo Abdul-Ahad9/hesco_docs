@@ -1,0 +1,170 @@
+"""Photos of handwritten pages / bills -> structured data, using the Gemini API (free tier).
+
+Gemini only reads and drafts. It never decides totals: amounts are recomputed
+by the generators from quantity x rate.
+"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import List, Tuple, Type
+
+from pydantic import BaseModel, Field, create_model
+
+from .models import HandReceipt, LabourReceipt, Noting
+from .powers import load_book
+
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+DEFAULT_MODEL = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
+
+COMMON = """
+You are helping a Civil Supervisor at HESCO (Hyderabad Electric Supply Company, WAPDA),
+Pakistan, prepare official documents from photos of handwritten pages, cash memos and bills.
+
+General rules:
+- Read every photo carefully. Handwriting may be rough, with crossed-out words: ignore struck-out text.
+- Numbers: return plain numbers (1654, not "1,654/-"). Never compute or invent totals.
+- Fix spelling and grammar, expand obvious abbreviations (Hyd. may stay as "Hyd." in addresses).
+- Keep proper nouns (names, places, shops, flat numbers) exactly as written.
+- Do NOT invent facts that are not on the page. If something needed is unreadable or missing,
+  put your best reading in the field and add a short note to "warnings"
+  (e.g. "Rate of item 3 unclear, read as 780").
+- You may use **bold** markers around words that should be bold.
+"""
+
+NOTING_GUIDE = """
+Task: write a formal HESCO NOTING SHEET from the handwritten draft.
+
+Style (match the example exactly in tone):
+- subject: UPPER CASE, starts with "APPROVAL FOR ...", ends with the location,
+  e.g. "... IN POWER WING COLONY, HESCO HYDERABAD".
+- paragraphs_before: formal numbered paragraphs. First usually starts "It is submitted that ...".
+  Refer to the writer as "the undersigned". Explain the request/background and the site inspection.
+- sections: only if the page lists items with quantities/rates. Group items by building/location
+  if the page does (each group = one section with a title like "Repair and Maintenance of Flat No. B-11").
+  One block with no heading -> one section with title "".
+- lump_sum: if the page only gives one total amount (no item list), put it here and leave sections empty.
+- paragraphs_after, normally in this order:
+  1. total statement using the token {AMOUNT}  (e.g. "... comes to {AMOUNT}.")
+     The generator replaces {AMOUNT} with "Rs. 16,500/- (Rupees Sixteen Thousand Five Hundred Only)".
+  2. competency, written with tokens exactly like this:
+     "As per the **Book of Financial Powers of Distribution Companies**, vide **Clause {CLAUSE}**,
+     the **{AUTHORITY}** is competent to accord approval for {NATURE} within the delegated financial powers."
+  3. "In view of the above, approval of the **{AUTHORITY}** is solicited for ... at an estimated
+     cost of {AMOUNT_SHORT}."
+  Never write a clause number or an authority name in the text: always use {CLAUSE} and {AUTHORITY}.
+  The app fills them in and picks the lowest authority competent for the total.
+- clause: choose the clause number from the CLAUSE LIST below whose nature best fits the work.
+  If the page writes a clause number, use that one. If nothing fits, use "" and add a warning.
+  Leave "authority" and "register_id" empty.
+  4. If the page mentions hand receipt payment: "**Payment may be claimed/received through Hand
+     Receipt against the said expenditure.**"
+- Do not write the signature block (Supervisor / SDO / XEN); the template already has it.
+"""
+
+LABOUR_GUIDE = """
+Task: fill a LABOUR PAYMENT HAND RECEIPT (a labourer acknowledges receiving labour charges).
+- receiver_name / father_name: the labourer (contractor) and his father. Keep spelling as written.
+- work_text: phrase that follows "against the labour charges for", e.g.
+  "carrying out excavation, dewatering and refilling work at Main Kotri–Hyderabad Road".
+- rows: one row per line of labour: number of labourers, number of days, rate per labourer per day.
+  Description like "Labour charges" or "Labour charges (with tools)".
+- payer_text / payer_signature_name: keep the defaults unless the page names a different payer.
+"""
+
+VOUCHER_GUIDE = """
+Task: fill the HESCO HAND RECEIPT voucher that claims several bills together.
+- groups: one group per approval/noting. description = the approval text,
+  e.g. "Approval for purchase of elect. items to attend official complaints in Power Wing Colony".
+- entries: one per bill / cash memo / labour hand receipt under that approval:
+  date as dd.mm.yy, cm_no = cash memo number or "-", firm = shop name and address
+  (e.g. "Wali Sanitary, Saddar Hyd."), amount = the bill total.
+  For labour: firm = "Payment Hand Receipt of Hiring Labour *(N.I.C. copy attached)*".
+- Leave voucher_no / dated empty unless written. Keep the other defaults unless the page says otherwise.
+"""
+
+KINDS = {
+    "noting": (Noting, NOTING_GUIDE, ["noting_29670.json", "noting_pump_16500.json"]),
+    "labour": (LabourReceipt, LABOUR_GUIDE, ["labour_24810.json"]),
+    "voucher": (HandReceipt, VOUCHER_GUIDE, ["voucher_103480.json"]),
+}
+
+
+def _wrapper(model: Type[BaseModel]) -> Type[BaseModel]:
+    return create_model(
+        f"{model.__name__}Extraction",
+        data=(model, ...),
+        warnings=(List[str], Field(description="Things you could not read clearly or had to guess")),
+    )
+
+
+def build_prompt(kind: str, extra_instructions: str = "") -> str:
+    model, guide, example_files = KINDS[kind]
+    examples = []
+    for f in example_files:
+        p = EXAMPLES / f
+        if p.exists():
+            examples.append(f"Example of a finished document's data ({f}):\n{p.read_text(encoding='utf-8')}")
+    prompt = COMMON + guide
+    if kind == "noting":
+        book = load_book()
+        prompt += "\nCLAUSE LIST (Book of Financial Powers):\n" + "\n".join(
+            f"- {c.clause}: {c.nature}" for c in book.clauses) + "\n"
+    prompt += "\n\n" + "\n\n".join(examples)
+    if extra_instructions.strip():
+        prompt += f"\n\nExtra instructions from the user (follow these):\n{extra_instructions.strip()}"
+    prompt += ('\n\nNow read the attached photo(s) and return JSON: {"data": {...}, "warnings": [...]}')
+    return prompt
+
+
+def extract(kind: str, images: List[Tuple[bytes, str]], api_key: str | None = None,
+            model_name: str | None = None, extra_instructions: str = ""):
+    """images: list of (bytes, mime_type). Returns (data_model_instance, warnings)."""
+    from google import genai
+    from google.genai import types
+
+    api_key = api_key or os.environ.get("GEMINI_API_KEY")
+    if not api_key:
+        raise RuntimeError("No Gemini API key. Put GEMINI_API_KEY=... in the .env file.")
+    client = genai.Client(api_key=api_key)
+    model_cls = KINDS[kind][0]
+    wrapper = _wrapper(model_cls)
+
+    parts = [types.Part.from_bytes(data=b, mime_type=m) for b, m in images]
+    parts.append(build_prompt(kind, extra_instructions))
+
+    try:
+        config = types.GenerateContentConfig(response_mime_type="application/json",
+                                             response_schema=wrapper, temperature=0.2)
+        resp = client.models.generate_content(model=model_name or DEFAULT_MODEL,
+                                              contents=parts, config=config)
+    except Exception as e:  # some models reject complex schemas: retry with plain JSON mode
+        if "schema" not in str(e).lower():
+            raise
+        config = types.GenerateContentConfig(response_mime_type="application/json", temperature=0.2)
+        resp = client.models.generate_content(model=model_name or DEFAULT_MODEL,
+                                              contents=parts, config=config)
+
+    raw = json.loads(resp.text)
+    parsed = wrapper.model_validate(raw)
+    data, warnings = parsed.data, list(parsed.warnings)
+    if kind == "noting":
+        data.authority, data.register_id = "", ""
+        if data.clause and not load_book().get(data.clause):
+            warnings.append(f"Gemini suggested clause '{data.clause}', which is not in financial_powers.json")
+    return data, warnings
+
+
+def list_models(api_key: str | None = None) -> List[str]:
+    """Gemini models available to this key that can read images (for the settings dropdown)."""
+    from google import genai
+    client = genai.Client(api_key=api_key or os.environ.get("GEMINI_API_KEY"))
+    names = []
+    for m in client.models.list():
+        actions = getattr(m, "supported_actions", None) or []
+        name = m.name.replace("models/", "")
+        if "generateContent" in actions and "gemini" in name and not any(
+                x in name for x in ("tts", "image", "embedding", "audio", "live")):
+            names.append(name)
+    return sorted(names)

@@ -1,0 +1,130 @@
+{
+  "subject": "APPROVAL FOR REPAIR AND MAINTENANCE OF DIFFERENT RESIDENTIAL AND NON-RESIDENTIAL BUILDINGS IN POWER WING COLONY, HESCO HYDERABAD",
+  "clause": "2.2.1",
+  "authority": "",
+  "register_id": "",
+  "paragraphs_before": [
+    "It is submitted that the Senior Civil Management directed the undersigned to attend various repair and maintenance jobs in different residential and non-residential buildings of Power Wing Colony, HESCO Hyderabad, on the verbal requests of the concerned allottees and in accordance with the instructions of higher authorities.",
+    "Accordingly, the undersigned visited all the concerned sites along with the relevant staff to assess the reported issues and identify the necessary repair requirements. After physical inspection, the following estimate was prepared on the basis of actual site requirements and prevailing local market rates:"
+  ],
+  "table_intro": "The estimated expenditure is as under:",
+  "sections": [
+    {
+      "title": "Repair and Maintenance of A-1 Bungalow (Chairman BOD Office)",
+      "items": [
+        {
+          "description": "Flush Tank (Master) with Accessories",
+          "quantity": 1,
+          "unit": "No.",
+          "rate": 5800
+        },
+        {
+          "description": "Aldrop with Lock",
+          "quantity": 1,
+          "unit": "Set",
+          "rate": 900
+        }
+      ]
+    },
+    {
+      "title": "Repair and Maintenance of Flat No. B-11",
+      "items": [
+        {
+          "description": "Ball / Handle Valve (Brass)",
+          "quantity": 1,
+          "unit": "No.",
+          "rate": 1200
+        },
+        {
+          "description": "G.I. Union",
+          "quantity": 2,
+          "unit": "No.",
+          "rate": 320
+        },
+        {
+          "description": "Teflon Tape",
+          "quantity": 2,
+          "unit": "No.",
+          "rate": 50
+        },
+        {
+          "description": "Heavy Spindle (for Concealed Fitting)",
+          "quantity": 3,
+          "unit": "No.",
+          "rate": 780
+        },
+        {
+          "description": "Bib Cock Head",
+          "quantity": 3,
+          "unit": "No.",
+          "rate": 220
+        },
+        {
+          "description": "P-Nipple",
+          "quantity": 2,
+          "unit": "No.",
+          "rate": 110
+        },
+        {
+          "description": "Waste Jali",
+          "quantity": 2,
+          "unit": "No.",
+          "rate": 450
+        },
+        {
+          "description": "White Cement",
+          "quantity": 3,
+          "unit": "Kg",
+          "rate": 120
+        },
+        {
+          "description": "G.I. H-Nipple",
+          "quantity": 2,
+          "unit": "No.",
+          "rate": 150
+        }
+      ]
+    },
+    {
+      "title": "Repair and Maintenance of Room No. 12, Bachelor Hostel",
+      "items": [
+        {
+          "description": "Toilet Shower (Complete)",
+          "quantity": 1,
+          "unit": "No.",
+          "rate": 2250
+        }
+      ]
+    },
+    {
+      "title": "Repair and Maintenance of Toilet and Wazu Khana (Attached to Mosque)",
+      "items": [
+        {
+          "description": "Wash Hand Basin Complete Set with All Accessories",
+          "quantity": 1,
+          "unit": "Set",
+          "rate": 4500
+        },
+        {
+          "description": "Side Pillar Cock Head",
+          "quantity": 1,
+          "unit": "No.",
+          "rate": 1800
+        },
+        {
+          "description": "Bib Cock / Tap (CP)",
+          "quantity": 7,
+          "unit": "No.",
+          "rate": 1100
+        }
+      ]
+    }
+  ],
+  "lump_sum": 0,
+  "paragraphs_after": [
+    "The total estimated expenditure for the above-mentioned repair and maintenance works comes to {AMOUNT}.",
+    "As per the **Book of Financial Powers of Distribution Companies**, vide **Clause {CLAUSE}**, the **{AUTHORITY}** is competent to accord approval for ordinary repair and maintenance works of buildings within the delegated financial powers.",
+    "In view of the above, approval of the **{AUTHORITY}** is solicited for carrying out the above-mentioned repair and maintenance works at A-1 Bungalow (Chairman BOD Office), Flat No. B-11, Room No. 12 Bachelor Hostel, and the toilet and Wazu Khana attached to the Mosque, Power Wing Colony, HESCO Hyderabad, at an estimated cost of {AMOUNT_SHORT}.",
+    "**Payment may be claimed/received through Hand Receipt against the said expenditure.**"
+  ]
+}

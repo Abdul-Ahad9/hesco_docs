@@ -1,0 +1,19 @@
+{
+  "subject": "APPROVAL FOR REPAIR OF WATER SUPPLY PUMP INSTALLED AT MAIN OVERHEAD TANK IN POWER WING COLONY, HESCO HYDERABAD",
+  "clause": "3.2.1",
+  "authority": "",
+  "register_id": "",
+  "paragraphs_before": [
+    "It is submitted that an application has been lodged by the Pump Operator for repair of the water supply pump installed at the Main Overhead Tank, Power Wing Colony, HESCO Hyderabad (reference enclosed).",
+    "Accordingly, a physical inspection was carried out through the mechanic of the concerned trade, and it has been found that the impeller fan of the pump is jammed and its foundation frame is also cracked, which needs repair."
+  ],
+  "table_intro": "The estimated expenditure is as under:",
+  "sections": [],
+  "lump_sum": 16500,
+  "paragraphs_after": [
+    "The estimated cost of the repair work, as per prevailing local market rates, comes to {AMOUNT}, including labour and service charges.",
+    "As per the **Book of Financial Powers of Distribution Companies**, vide **Clause {CLAUSE}**, the **{AUTHORITY}** is competent to accord approval for such repair works within the delegated financial powers.",
+    "In view of the above, approval of the **{AUTHORITY}** is solicited for carrying out the repair of the water supply pump installed at the Main Overhead Tank, Power Wing Colony, HESCO Hyderabad, at an estimated cost of {AMOUNT_SHORT}.",
+    "**Payment may be claimed/received through Hand Receipt against the said expenditure.**"
+  ]
+}
