@@ -54,16 +54,26 @@ Writing tips on the review screen:
 
 ## 5. Moving to your VPS (Ubuntu)
 
+**Updating** (the usual case): commit and `git push` on your laptop, then
+
 ```bash
-sudo apt install -y python3-venv libreoffice-writer-nogui fonts-liberation caddy
-sudo useradd -m hesco
-sudo cp -r hesco-docs /opt/hesco-docs && sudo chown -R hesco /opt/hesco-docs
+ssh root@<VPS-IP> /opt/hesco-docs/deploy/update.sh
+```
+
+`.env` and `output/` (generated documents and `register.json`) live only on the VPS and are never in git. Back up `/opt/hesco-docs/output/`.
+
+**First-time setup** on a fresh server:
+
+```bash
+sudo apt install -y python3-venv libreoffice-writer-nogui fonts-liberation
+sudo useradd -m -s /bin/bash hesco
+sudo git clone https://github.com/Abdul-Ahad9/hesco_docs.git /opt/hesco-docs && sudo chown -R hesco:hesco /opt/hesco-docs
 cd /opt/hesco-docs && sudo -u hesco python3 -m venv .venv && sudo -u hesco .venv/bin/pip install -r requirements.txt
 sudo -u hesco cp .env.example .env && sudo -u hesco nano .env      # key + APP_PASSWORD!
-sudo cp deploy/hesco-docs.service /etc/systemd/system/ && sudo systemctl enable --now hesco-docs
-sudo cp deploy/Caddyfile /etc/caddy/Caddyfile && sudo nano /etc/caddy/Caddyfile   # your domain
-sudo systemctl reload caddy
+sudo cp deploy/hesco-docs.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now hesco-docs
 ```
+
+The app is then at `http://<VPS-IP>:8501`. For a domain with HTTPS, see `deploy/Caddyfile`.
 
 **Set `APP_PASSWORD` on the VPS.** These are official financial documents.
 For the PDF to look the same as on Windows, install the Arial and Times New Roman fonts: `sudo apt install ttf-mscorefonts-installer`.
