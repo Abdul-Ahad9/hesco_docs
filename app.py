@@ -79,14 +79,18 @@ def get_data(kind):
 
 def blank(kind) -> dict:
     if kind == "noting":
-        return Noting(subject="", paragraphs_before=["It is submitted that "], sections=[],
+        return Noting(subject="APPROVAL FOR ", paragraphs_before=[
+                          "It is submitted that ",
+                          "Accordingly, a physical inspection was carried out and it was observed that ",
+                      ], sections=[],
                       paragraphs_after=[
                           "The total estimated expenditure for the above-mentioned works comes to {AMOUNT}.",
                           "As per the **Book of Financial Powers of Distribution Companies**, vide "
                           "**Clause {CLAUSE}**, the **{AUTHORITY}** is competent to accord approval for {NATURE} "
                           "within the delegated financial powers.",
-                          "In view of the above, approval of the **{AUTHORITY}** is solicited for "
-                          "carrying out the above-mentioned works at an estimated cost of {AMOUNT_SHORT}.",
+                          "In view of the above, the case is submitted for kind approval of the **{AUTHORITY}** "
+                          "for carrying out the above-mentioned works at an estimated cost of {AMOUNT_SHORT}, "
+                          "please.",
                           "**Payment may be claimed/received through Hand Receipt against the said expenditure.**",
                       ]).model_dump()
     if kind == "labour":
@@ -488,7 +492,8 @@ if st.button("📝 Make DOCX + PDF", type="primary"):
     folder = OUT / dt.date.today().isoformat()
     folder.mkdir(parents=True, exist_ok=True)
     base = folder / f"{name}_{stamp}"
-    docx_path = build(doc, base.with_suffix(".docx"))
+    with st.spinner("Making DOCX…"):
+        docx_path = build(doc, base.with_suffix(".docx"))
     if kind == "noting":
         auth_id = doc.authority or (getattr(book.competent(doc.clause, doc.total), "id", ""))
         doc.register_id = data["register_id"] = powers.record(

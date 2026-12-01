@@ -8,6 +8,7 @@ from pathlib import Path
 
 from docx import Document
 from docx.oxml.ns import qn
+from docx.shared import Pt
 
 from . import docx_utils as du
 from . import powers
@@ -30,7 +31,90 @@ def _text_runs(p_el):
     return [r for r in p_el.findall(qn("w:r")) if r.find(qn("w:t")) is not None]
 
 
-def build_noting(data: Noting, out_path: str | Path, template: str | Path = TEMPLATE) -> Path:
+SIG_GAP = 3   # blank lines between the last point and the Supervisor's signature
+
+
+def _plain(el) -> str:
+    return "".join(t.text or "" for t in el.iter(qn("w:t"))).strip()
+
+
+def _squash(s: str) -> str:
+    return re.sub(r"\s+", " ", s or "").strip()
+
+
+def build_noting(data: Noting, out_path: str | Path, template: str | Path = TEMPLATE,
+                 paginate: bool = True) -> Path:
+    """Build the noting. With paginate=True (and LibreOffice installed) a trial PDF is made; if the
+    last page would hold only signatures, the document is rebuilt with a page break and the Subject
+    repeated just before the first signature that spilled over."""
+    out_path = _build(data, out_path, template)
+    if not paginate:
+        return out_path
+    from .pdf import find_soffice
+    if not find_soffice():
+        return out_path
+    labels = [_squash(_plain(e)) for e in list(Document(str(template)).element.body)[9:]
+              if e.tag == qn("w:p") and _plain(e)]
+    label = _overflow_label(_pages(out_path), labels)
+    if not label:
+        return out_path
+    # Break before the first spilled signature; if that leaves an empty page (a signature's
+    # writing space spilled on its own), break one signature earlier.
+    for i in range(labels.index(label), -1, -1):
+        _build(data, out_path, template, split_before=labels[i])
+        if not any(_is_empty(p) for p in _pages(out_path)):
+            break
+    return out_path
+
+
+def _pages(docx_path: Path) -> list[str]:
+    """Text of each page, via a trial PDF made by LibreOffice."""
+    import shutil
+    import tempfile
+
+    from pypdf import PdfReader
+
+    from .pdf import docx_to_pdf
+    with tempfile.TemporaryDirectory() as tmp:
+        trial = Path(tmp) / "trial.docx"
+        shutil.copy(docx_path, trial)
+        return [_squash(p.extract_text() or "") for p in PdfReader(str(docx_to_pdf(trial))).pages]
+
+
+def _is_empty(page: str) -> bool:
+    return not re.search(r"[A-Za-z0-9]", page.replace("NOTING SHEET", ""))
+
+
+def _overflow_label(pages: list[str], labels: list[str]) -> str | None:
+    """Signature label that starts a signatures-only last page, or None."""
+    if len(pages) < 2:
+        return None
+    last = pages[-1]
+    rest = last.replace("NOTING SHEET", "")
+    for lab in labels:
+        rest = rest.replace(lab, "")
+    if re.search(r"[A-Za-z]", re.sub(r"\d+\s*\.", "", rest)):
+        return None                       # the last page also has noting text: fine as it is
+    return next((lab for lab in labels if lab in last), None)
+
+
+def _continued_subject(subject_p):
+    """Copy of the Subject line (without its drawn margin lines) that starts a new page."""
+    from docx.text.paragraph import Paragraph
+    p = copy.deepcopy(subject_p)
+    mc = "{http://schemas.openxmlformats.org/markup-compatibility/2006}AlternateContent"
+    for r in list(p.findall(qn("w:r"))):
+        if r.find(".//" + qn("w:drawing")) is not None or r.find(".//" + mc) is not None \
+                or r.find(".//" + qn("w:pict")) is not None:
+            p.remove(r)
+    fmt_ = Paragraph(p, None).paragraph_format
+    fmt_.page_break_before = True
+    fmt_.space_after = Pt(18)
+    return p
+
+
+def _build(data: Noting, out_path: str | Path, template: str | Path = TEMPLATE,
+           split_before: str | None = None) -> Path:
     doc = Document(str(template))
     body = doc.element.body
     els = list(body)
@@ -85,6 +169,20 @@ def build_noting(data: Noting, out_path: str | Path, template: str | Path = TEMP
     for text in data.paragraphs_after:
         if text.strip():
             insert(numbered(text))
+
+    # ---- signature block: Supervisor, SDO, XEN with blank lines for signing
+    sig = [e for e in els[9:] if e.tag == qn("w:p")]
+    labels = [e for e in sig if _plain(e)]
+    if labels:
+        first, last = sig.index(labels[0]), sig.index(labels[-1])
+        for e in sig[:max(0, first - SIG_GAP)] + sig[last + 1:]:
+            body.remove(e)                # less space after the last point; no trailing blank page
+        if split_before:
+            target = next((e for e in labels if _squash(_plain(e)) == split_before), None)
+            if target is not None:
+                if target is labels[0]:   # the Supervisor signs above his title: move his blank lines too
+                    target = sig[max(0, first - SIG_GAP)]
+                target.addprevious(_continued_subject(subject_p))
 
     out_path = Path(out_path)
     doc.save(str(out_path))

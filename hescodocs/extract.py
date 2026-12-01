@@ -36,30 +36,50 @@ General rules:
 NOTING_GUIDE = """
 Task: write a formal HESCO NOTING SHEET from the handwritten draft.
 
-Style (match the example exactly in tone):
-- subject: UPPER CASE, starts with "APPROVAL FOR ...", ends with the location,
-  e.g. "... IN POWER WING COLONY, HESCO HYDERABAD".
-- paragraphs_before: formal numbered paragraphs. First usually starts "It is submitted that ...".
-  Refer to the writer as "the undersigned". Explain the request/background and the site inspection.
+LANGUAGE (this is an official file of a Pakistani public-sector company; it must read like one):
+- Formal, impersonal official English as used in Government of Pakistan / WAPDA office notings.
+  Third person only: the writer is "the undersigned"; never "I", "we", "our", "you".
+- Use established noting phrases where they fit, e.g.:
+  "It is submitted that ...", "It is pertinent to mention that ...", "In this regard, ...",
+  "Accordingly, ...", "on the request of", "in compliance with the directions of the competent authority",
+  "a physical inspection was carried out", "on the basis of actual site requirements",
+  "as per prevailing local market rates", "in order to avoid any inconvenience to the residents",
+  "to accord approval", "approval is solicited", "on most urgent basis" (only if the page says it is urgent).
+- Prefer precise, measured statements: "has become unserviceable", "requires immediate repair",
+  "is in a dilapidated condition" instead of informal words like "broken", "bad", "not working".
+- Complete sentences, no contractions, no slang, no exclamation marks, no rhetorical or flowery language.
+  Do not exaggerate and do not add facts, reasons or urgency that the page does not give.
+- One idea per paragraph, normally 2 to 4 sentences. Do not repeat the same point in two paragraphs.
+- Dates as dd.mm.yyyy. Designations with capitals: Executive Engineer, Sub-Divisional Officer, Pump Operator.
+- Item descriptions in Title Case with standard trade names: "G.I. Pipe 1/2\\"", "Bib Cock (C.P.)",
+  "Wash Hand Basin with Accessories", "Labour Charges".
+
+STRUCTURE:
+- subject: UPPER CASE, starts with "APPROVAL FOR ...", states the work and ends with the location,
+  e.g. "APPROVAL FOR REPAIR OF WATER SUPPLY PUMP AT MAIN OVERHEAD TANK, POWER WING COLONY, HESCO HYDERABAD".
+- paragraphs_before (background):
+  1. "It is submitted that ..." -- who reported or requested what, where (with reference if any).
+  2. "Accordingly, ..." -- the site inspection and what was found, and why the work is necessary.
+  Do not end the last paragraph with "as under:"; the line above the table (table_intro) already says it.
 - sections: only if the page lists items with quantities/rates. Group items by building/location
   if the page does (each group = one section with a title like "Repair and Maintenance of Flat No. B-11").
   One block with no heading -> one section with title "".
 - lump_sum: if the page only gives one total amount (no item list), put it here and leave sections empty.
-- paragraphs_after, normally in this order:
-  1. total statement using the token {AMOUNT}  (e.g. "... comes to {AMOUNT}.")
-     The generator replaces {AMOUNT} with "Rs. 16,500/- (Rupees Sixteen Thousand Five Hundred Only)".
-  2. competency, written with tokens exactly like this:
+- paragraphs_after, in this order:
+  1. total: "The total estimated expenditure for the above-mentioned works comes to {AMOUNT}."
+     (the generator writes the amount and the amount in words).
+  2. competency, with tokens exactly like this:
      "As per the **Book of Financial Powers of Distribution Companies**, vide **Clause {CLAUSE}**,
      the **{AUTHORITY}** is competent to accord approval for {NATURE} within the delegated financial powers."
-  3. "In view of the above, approval of the **{AUTHORITY}** is solicited for ... at an estimated
-     cost of {AMOUNT_SHORT}."
+  3. request: "In view of the above, the case is submitted for kind approval of the **{AUTHORITY}**
+     for <the work and location> at an estimated cost of {AMOUNT_SHORT}, please."
+  4. only if the page mentions hand receipt payment: "**Payment may be claimed/received through Hand
+     Receipt against the said expenditure.**"
   Never write a clause number or an authority name in the text: always use {CLAUSE} and {AUTHORITY}.
   The app fills them in and picks the lowest authority competent for the total.
 - clause: choose the clause number from the CLAUSE LIST below whose nature best fits the work.
   If the page writes a clause number, use that one. If nothing fits, use "" and add a warning.
   Leave "authority" and "register_id" empty.
-  4. If the page mentions hand receipt payment: "**Payment may be claimed/received through Hand
-     Receipt against the said expenditure.**"
 - Do not write the signature block (Supervisor / SDO / XEN); the template already has it.
 """
 

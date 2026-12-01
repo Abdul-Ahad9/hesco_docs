@@ -1,6 +1,6 @@
 # /etc/systemd/system/hesco-docs.service
-# App runs at http://<VPS-IP>:8501 (no HTTPS). For a domain + HTTPS, change the address to
-# 127.0.0.1 and put nginx/Caddy in front (see Caddyfile).
+# Streamlit listens on 127.0.0.1:8502; nginx (nginx-hesco-docs.conf) serves it gzip-compressed
+# on http://<VPS-IP>:8501.
 [Unit]
 Description=HESCO Document Maker
 After=network.target
@@ -9,7 +9,7 @@ After=network.target
 User=hesco
 WorkingDirectory=/opt/hesco-docs
 Environment=HOME=/home/hesco
-ExecStart=/opt/hesco-docs/.venv/bin/streamlit run app.py --server.address 0.0.0.0 --server.port 8501 --server.headless true --browser.gatherUsageStats false
+ExecStart=/opt/hesco-docs/.venv/bin/streamlit run app.py --server.address 127.0.0.1 --server.port 8502 --server.headless true --browser.gatherUsageStats false
 Restart=always
 RestartSec=3
 
