@@ -529,7 +529,7 @@ if files_ready:
                        mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
     if pdf_path:
         c2.download_button("⬇️ PDF", Path(pdf_path).read_bytes(), file_name=Path(pdf_path).name,
-                           mime="application/pdf")
+                           mime="application/octet-stream")  # generic type: browsers save it instead of opening a viewer tab
     c3.download_button("⬇️ Data (.json, to edit later)", Path(json_path).read_bytes(),
                        file_name=Path(json_path).name, mime="application/json")
     st.success(f"Saved in {Path(docx_path).parent}")

@@ -33,6 +33,7 @@ def _text_runs(p_el):
 
 
 SIG_GAP = 3   # blank lines between the last point and the Supervisor's signature
+SIG_STEP = 5  # blank lines between one numbered signature (SDO, XEN, ...) and the next
 
 
 def _plain(el) -> str:
@@ -178,6 +179,11 @@ def _build(data: Noting, out_path: str | Path, template: str | Path = TEMPLATE,
         for e in sig[:max(0, first - SIG_GAP)] + sig[last + 1:]:
             body.remove(e)                # less space after the last point; no trailing blank page
         sig = sig[max(0, first - SIG_GAP):last + 1]
+        if len(labels) >= 3:              # writing space between numbered signatures (template has 7 lines)
+            between = sig[sig.index(labels[1]) + 1:sig.index(labels[2])]
+            for e in between[SIG_STEP:]:
+                body.remove(e)
+                sig.remove(e)
         chain = powers.signature_chain(book, data.clause, data.authority, data.total, data.register_id)
         if chain and len(labels) >= 3:
             # template: Supervisor, SDO, XEN. Rebuild the numbered part up to the approving authority,
