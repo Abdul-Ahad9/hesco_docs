@@ -113,6 +113,17 @@ def load_book(path: Path = POWERS_FILE) -> Book:
     return Book(auths, clauses)
 
 
+def signature_chain(book: Book, clause_no: str, authority_id: str, amount: float,
+                    exclude_id: str = "") -> Optional[List[str]]:
+    """Titles that sign after the Supervisor: every authority from the lowest up to the approving one.
+    None when the approving authority can't be worked out (the template's default block is kept)."""
+    a = book.auth(authority_id) if authority_id else book.competent(clause_no, amount, exclude_id)
+    if a is None:
+        return None
+    ids = [x.id for x in book.authorities]
+    return [x.title for x in book.authorities[:ids.index(a.id) + 1]]
+
+
 def resolve(book: Book, clause_no: str, authority_id: str, amount: float, exclude_id: str = ""):
     """-> (clause_no, nature, authority_title) for filling the noting text.
     authority_id '' means 'lowest competent'. Unknown parts become '____'."""

@@ -48,14 +48,12 @@ def build_noting(data: Noting, out_path: str | Path, template: str | Path = TEMP
     """Build the noting. With paginate=True (and LibreOffice installed) a trial PDF is made; if the
     last page would hold only signatures, the document is rebuilt with a page break and the Subject
     repeated just before the first signature that spilled over."""
-    out_path = _build(data, out_path, template)
+    out_path, labels = _build(data, out_path, template)
     if not paginate:
         return out_path
     from .pdf import find_soffice
     if not find_soffice():
         return out_path
-    labels = [_squash(_plain(e)) for e in list(Document(str(template)).element.body)[9:]
-              if e.tag == qn("w:p") and _plain(e)]
     label = _overflow_label(_pages(out_path), labels)
     if not label:
         return out_path
@@ -115,7 +113,8 @@ def _continued_subject(subject_p):
 
 
 def _build(data: Noting, out_path: str | Path, template: str | Path = TEMPLATE,
-           split_before: str | None = None) -> Path:
+           split_before: str | None = None) -> tuple[Path, list[str]]:
+    """Write the DOCX. Returns (path, signature titles in order)."""
     doc = Document(str(template))
     body = doc.element.body
     els = list(body)
@@ -178,6 +177,26 @@ def _build(data: Noting, out_path: str | Path, template: str | Path = TEMPLATE,
         first, last = sig.index(labels[0]), sig.index(labels[-1])
         for e in sig[:max(0, first - SIG_GAP)] + sig[last + 1:]:
             body.remove(e)                # less space after the last point; no trailing blank page
+        sig = sig[max(0, first - SIG_GAP):last + 1]
+        chain = powers.signature_chain(book, data.clause, data.authority, data.total, data.register_id)
+        if chain and len(labels) >= 3:
+            # template: Supervisor, SDO, XEN. Rebuild the numbered part up to the approving authority,
+            # reusing the template's numbered title line and the writing space that follows the SDO.
+            proto_label = copy.deepcopy(labels[1])
+            label_rpr = copy.deepcopy(du.first_rpr(labels[1]))
+            gap = [copy.deepcopy(e) for e in sig[sig.index(labels[1]) + 1:sig.index(labels[2])]]
+            for e in sig[sig.index(labels[1]):]:
+                body.remove(e)
+            anchor = sig[sig.index(labels[1]) - 1]
+            labels = labels[:1]
+            for i, title in enumerate(chain):
+                new = ([copy.deepcopy(g) for g in gap] if i else []) + [copy.deepcopy(proto_label)]
+                du.clear_text_runs(new[-1])
+                new[-1].append(du.make_run(title, label_rpr))
+                for e in new:
+                    anchor.addnext(e)
+                    anchor = e
+                labels.append(new[-1])
         if split_before:
             target = next((e for e in labels if _squash(_plain(e)) == split_before), None)
             if target is not None:
@@ -187,7 +206,7 @@ def _build(data: Noting, out_path: str | Path, template: str | Path = TEMPLATE,
 
     out_path = Path(out_path)
     doc.save(str(out_path))
-    return out_path
+    return out_path, [_squash(_plain(e)) for e in labels]
 
 
 def _fill_table(table, data: Noting):
