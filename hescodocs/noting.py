@@ -20,7 +20,8 @@ TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "noting_templa
 
 def fill_tokens(text: str, data: Noting, book: powers.Book | None = None) -> str:
     total = data.total
-    clause, nature, authority = powers.resolve(book or powers.load_book(), data.clause, data.authority, total)
+    clause, nature, authority = powers.resolve(book or powers.load_book(), data.clause, data.authority, total,
+                                               data.register_id)
     full = f"**Rs. {fmt(total)} ({amount_in_words(total)})**"
     short = f"**Rs. {fmt(total)} only**"
     return ((text or "").replace("{AMOUNT_SHORT}", short).replace("{AMOUNT}", full)

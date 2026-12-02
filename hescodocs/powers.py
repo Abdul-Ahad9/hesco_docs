@@ -9,7 +9,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -36,14 +36,18 @@ class Clause:
     clause: str
     nature: str
     limits: Dict[str, float]          # authority id -> per-case limit (inf = full powers)
-    yearly_budget: Optional[float]    # None = no yearly limit
+    yearly_budget: Optional[float]    # None = no yearly limit (whole office)
     note: str = ""
+    yearly_limits: Dict[str, float] = field(default_factory=dict)  # authority id -> max per year
 
     def limit_text(self, auth_id: str) -> str:
         lim = self.limits.get(auth_id)
         if lim is None:
             return "—"
-        return "Full Powers" if lim == FULL else f"Rs. {lim:,.0f}"
+        text = "Full Powers" if lim == FULL else f"Rs. {lim:,.0f}"
+        if auth_id in self.yearly_limits:
+            text += f" (max Rs. {self.yearly_limits[auth_id]:,.0f}/year)"
+        return text
 
 
 @dataclass
@@ -58,21 +62,29 @@ class Book:
         key = (clause_no or "").strip()
         return next((c for c in self.clauses if c.clause == key), None)
 
-    def competent(self, clause_no: str, amount: float) -> Optional[Authority]:
-        """Lowest authority whose per-case limit under this clause covers the amount."""
-        c = self.get(clause_no)
-        if not c:
+    def competent(self, clause_no: str, amount: float, exclude_id: str = "") -> Optional[Authority]:
+        """Lowest authority whose per-case limit covers the amount and whose yearly limit
+        (if the book sets one) still has room this financial year."""
+        if not self.get(clause_no):
             return None
-        for a in self.authorities:
-            lim = c.limits.get(a.id)
-            if lim is not None and amount <= lim:
-                return a
-        return None
+        return next((a for a in self.authorities
+                     if self.can_approve(clause_no, a.id, amount, exclude_id)), None)
 
-    def can_approve(self, clause_no: str, auth_id: str, amount: float) -> bool:
+    def can_approve(self, clause_no: str, auth_id: str, amount: float, exclude_id: str = "") -> bool:
         c = self.get(clause_no)
         lim = c.limits.get(auth_id) if c else None
-        return lim is not None and amount <= lim
+        if lim is None or amount > lim:
+            return False
+        left = yearly_left(c, auth_id, exclude_id)
+        return left is None or amount <= left
+
+
+def yearly_left(clause: Clause, auth_id: str, exclude_id: str = "") -> Optional[float]:
+    """Room left this financial year in the authority's own yearly limit, or None if no limit."""
+    cap = clause.yearly_limits.get(auth_id)
+    if cap is None:
+        return None
+    return cap - used_budget(clause.clause, exclude_id=exclude_id, authority=auth_id)
 
 
 def _limit(v) -> float:
@@ -95,15 +107,17 @@ def load_book(path: Path = POWERS_FILE) -> Book:
             limits={k: _limit(v) for k, v in (c.get("limits") or {}).items() if v not in (None, "")},
             yearly_budget=None if yb in (None, "", "unlimited") else to_number(yb),
             note=c.get("note", ""),
+            yearly_limits={k: to_number(v) for k, v in (c.get("yearly_limits") or {}).items()
+                           if v not in (None, "")},
         ))
     return Book(auths, clauses)
 
 
-def resolve(book: Book, clause_no: str, authority_id: str, amount: float):
+def resolve(book: Book, clause_no: str, authority_id: str, amount: float, exclude_id: str = ""):
     """-> (clause_no, nature, authority_title) for filling the noting text.
     authority_id '' means 'lowest competent'. Unknown parts become '____'."""
     c = book.get(clause_no)
-    a = book.auth(authority_id) if authority_id else book.competent(clause_no, amount)
+    a = book.auth(authority_id) if authority_id else book.competent(clause_no, amount, exclude_id)
     nature = c.nature if c else BLANK
     if nature and nature != BLANK and not nature[:2].isupper():
         nature = nature[0].lower() + nature[1:]
@@ -170,9 +184,10 @@ def delete_entry(entry_id: str, path: Path = REGISTER_FILE) -> None:
 
 
 def used_budget(clause_no: str, fy: str | None = None, exclude_id: str = "",
-                path: Path = REGISTER_FILE) -> float:
-    """Sum of APPROVED notings under this clause in the financial year."""
+                path: Path = REGISTER_FILE, authority: str | None = None) -> float:
+    """Sum of APPROVED notings under this clause in the financial year
+    (only those approved by `authority`, if given)."""
     fy = fy or fiscal_year()
     return sum(to_number(e.get("amount")) for e in load_register(path)
                if e.get("approved") and e.get("clause") == clause_no and fy_of(e) == fy
-               and e["id"] != exclude_id)
+               and e["id"] != exclude_id and (authority is None or e.get("authority") == authority))

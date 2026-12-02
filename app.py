@@ -432,7 +432,8 @@ if kind == "noting":
             format_func=lambda x: "— choose —" if not x else
             (f"{x} · {book.get(x).nature}" if book.get(x) else f"{x} (not in financial_powers.json)"))
         clause = book.get(data["clause"])
-        auto = book.competent(data["clause"], doc.total)
+        rid = data.get("register_id", "")
+        auto = book.competent(data["clause"], doc.total, rid)
         auth_opts = [""] + [a.id for a in book.authorities]
         if data.get("authority") not in auth_opts:
             data["authority"] = ""
@@ -448,8 +449,16 @@ if kind == "noting":
             st.warning(f"Clause {data['clause']} is not in financial_powers.json, so the authority can't be "
                        "worked out. Add it to the file or choose another clause.")
         else:
+            # authorities whose per-case limit is enough but whose own yearly limit is used up
+            for a in book.authorities:
+                left = powers.yearly_left(clause, a.id, rid)
+                lim = clause.limits.get(a.id)
+                if left is not None and lim is not None and doc.total <= lim and doc.total > left:
+                    st.warning(f"{a.title}: only Rs. {max(left, 0):,.0f} left of the yearly limit "
+                               f"Rs. {clause.yearly_limits[a.id]:,.0f} under clause {clause.clause} "
+                               f"(FY {powers.fiscal_year()}), so it can't approve this noting.")
             if data["authority"]:
-                if not book.can_approve(clause.clause, data["authority"], doc.total):
+                if not book.can_approve(clause.clause, data["authority"], doc.total, rid):
                     st.error(f"{book.auth(data['authority']).title} cannot approve Rs. {fmt(doc.total)} under "
                              f"clause {clause.clause} (limit: {clause.limit_text(data['authority'])}).")
                 elif auto and auto.id != data["authority"]:
@@ -462,6 +471,8 @@ if kind == "noting":
                          f"{clause.clause}. Limits: " + ", ".join(
                              f"{a.title} {clause.limit_text(a.id)}" for a in book.authorities
                              if a.id in clause.limits) + (f". {clause.note}" if clause.note else ""))
+            if clause.note:
+                st.caption(f"Book note: {clause.note}")
 
             if clause.yearly_budget is not None:
                 used = powers.used_budget(clause.clause, exclude_id=data.get("register_id", ""))
@@ -495,7 +506,7 @@ if st.button("📝 Make DOCX + PDF", type="primary"):
     with st.spinner("Making DOCX…"):
         docx_path = build(doc, base.with_suffix(".docx"))
     if kind == "noting":
-        auth_id = doc.authority or (getattr(book.competent(doc.clause, doc.total), "id", ""))
+        auth_id = doc.authority or (getattr(book.competent(doc.clause, doc.total, doc.register_id), "id", ""))
         doc.register_id = data["register_id"] = powers.record(
             doc.register_id, clause=doc.clause, authority=auth_id, amount=doc.total,
             subject=doc.subject, file=str(Path(docx_path).relative_to(OUT)))

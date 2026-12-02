@@ -3,97 +3,645 @@
     "authorities: lowest first. 'id' is used in 'limits' below; 'title' is what is printed in the noting.",
     "limits: per-case limit in rupees for each authority id. Use \"full\" for Full Powers. Leave an authority out if it has no power under that clause.",
     "yearly_budget: null = no yearly limit. A number = budget for the whole office for one financial year (1 July - 30 June).",
+    "yearly_limits (optional): the book's per-authority yearly maximum under that clause, e.g. 'Rs. 20,000 at a time & Max Rs. 200,000 in a year'. Counts that authority's approved notings in the financial year.",
     "Limits below are the REVISED (last) column of the book. Yearly budgets are DUMMY numbers until Accounts confirms them."
   ],
   "authorities": [
-    {"id": "SDO",     "title": "Sub-Divisional Officer",        "book_level": "SDO, RO & equivalent"},
-    {"id": "XEN",     "title": "Executive Engineer (CWD)",      "book_level": "XEN & equivalent"},
-    {"id": "MANAGER", "title": "Manager (Civil)",               "book_level": "Manager, SE & equivalent"},
-    {"id": "CSCM",    "title": "Chief Supply Chain Management", "book_level": "CE & equivalent"},
-    {"id": "CEO",     "title": "Chief Executive Officer",       "book_level": "CEO"}
+    {
+      "id": "SDO",
+      "title": "Sub-Divisional Officer",
+      "book_level": "SDO, RO & equivalent"
+    },
+    {
+      "id": "XEN",
+      "title": "Executive Engineer (CWD)",
+      "book_level": "XEN & equivalent"
+    },
+    {
+      "id": "MANAGER",
+      "title": "Manager (Civil)",
+      "book_level": "Manager, SE & equivalent"
+    },
+    {
+      "id": "CSCM",
+      "title": "Chief Supply Chain Management",
+      "book_level": "CE & equivalent"
+    },
+    {
+      "id": "CEO",
+      "title": "Chief Executive Officer",
+      "book_level": "CEO"
+    }
   ],
   "clauses": [
     {
       "clause": "2.1.1",
       "nature": "Administrative approval of works",
-      "limits": {"MANAGER": 10000000, "CSCM": 30000000},
+      "limits": {
+        "MANAGER": 10000000,
+        "CSCM": 30000000
+      },
       "yearly_budget": null,
       "note": "GM Concerned: 50 Million (BoD 261st meeting, 28.06.2025)"
     },
     {
       "clause": "2.1.2",
       "nature": "Technical sanction of works",
-      "limits": {"XEN": 10000000, "MANAGER": 20000000, "CSCM": 50000000},
+      "limits": {
+        "XEN": 10000000,
+        "MANAGER": 20000000,
+        "CSCM": 50000000
+      },
       "yearly_budget": null,
       "note": "GM Concerned: 100 Million (BoD 261st meeting, 28.06.2025)"
     },
     {
       "clause": "2.1.3",
       "nature": "Administrative approval of construction of buildings",
-      "limits": {"MANAGER": 10000000, "CSCM": 20000000, "CEO": "full"},
+      "limits": {
+        "MANAGER": 10000000,
+        "CSCM": 20000000,
+        "CEO": "full"
+      },
       "yearly_budget": null,
       "note": "GM Concerned: 30 Million (BoD 261st meeting, 28.06.2025)"
     },
     {
+      "clause": "2.1.4",
+      "nature": "Technical sanction of construction of buildings",
+      "limits": {
+        "MANAGER": 10000000,
+        "CSCM": 20000000,
+        "CEO": "full"
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned: 30 Million"
+    },
+    {
+      "clause": "2.2.1",
+      "nature": "Administrative approval of ordinary repairs of buildings",
+      "limits": {
+        "CSCM": 3000000
+      },
+      "yearly_budget": null,
+      "note": "Only CE Concerned (3 Million) and GM Concerned (5 Million) in the book; no XEN / Manager powers"
+    },
+    {
+      "clause": "2.2.2",
+      "nature": "Technical sanction of ordinary repairs to buildings",
+      "limits": {
+        "XEN": 3000000,
+        "MANAGER": 5000000,
+        "CSCM": 10000000
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned: Full Powers"
+    },
+    {
+      "clause": "2.3.1",
+      "nature": "Administrative approval of special repairs to buildings",
+      "limits": {
+        "MANAGER": 1000000,
+        "CSCM": 3000000
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned: 5 Million"
+    },
+    {
+      "clause": "2.3.2",
+      "nature": "Technical sanction of special repairs to buildings",
+      "limits": {
+        "CSCM": 10000000
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned: Full Powers"
+    },
+    {
+      "clause": "2.4.1",
+      "nature": "Administrative approval of deposit works",
+      "limits": {
+        "XEN": 3000000,
+        "MANAGER": 7000000,
+        "CSCM": "full",
+        "CEO": "full"
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned: Full Powers"
+    },
+    {
+      "clause": "2.4.2",
+      "nature": "Technical sanction of deposit works",
+      "limits": {
+        "XEN": 4000000,
+        "MANAGER": 10000000,
+        "CSCM": "full"
+      },
+      "yearly_budget": null,
+      "note": ""
+    },
+    {
+      "clause": "3.1.1",
+      "nature": "Administrative approval for purchase of tools and plants including IT infrastructure and peripherals",
+      "limits": {
+        "MANAGER": 3000000,
+        "CSCM": 10000000
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned: 40 Million; PD GSC: 6 Million"
+    },
+    {
+      "clause": "3.1.2",
+      "nature": "Technical sanction for purchase of tools and plants including IT infrastructure and peripherals",
+      "limits": {
+        "MANAGER": 10000000,
+        "CSCM": 20000000
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned: Full Powers"
+    },
+    {
+      "clause": "3.2.1",
+      "nature": "Administrative approval of repairs / over-hauling of tools and plants, vehicles and light machinery, IT infrastructure and peripherals",
+      "limits": {
+        "SDO": 20000,
+        "XEN": 50000,
+        "MANAGER": 2000000,
+        "CSCM": 3000000
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned: 5 Million"
+    },
+    {
+      "clause": "3.2.2",
+      "nature": "Technical sanction of repairs / over-hauling of tools and plants, vehicles and light machinery, IT infrastructure and peripherals",
+      "limits": {
+        "SDO": 20000,
+        "XEN": 50000,
+        "MANAGER": 2000000,
+        "CSCM": 4000000
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned: 5 Million"
+    },
+    {
+      "clause": "3.2.3",
+      "nature": "Administrative approval of local manufacture or repair of grid station / transmission line equipment",
+      "limits": {
+        "MANAGER": 1000000,
+        "CSCM": 5000000,
+        "CEO": "full"
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned: 10 Million; Dy. Manager: 0.5 Million"
+    },
+    {
+      "clause": "3.2.4",
+      "nature": "Technical sanction to estimates for local manufacture or repair of grid station equipment and placing work order thereof after obtaining administrative approval from the competent authority",
+      "limits": {
+        "MANAGER": 1000000,
+        "CSCM": 5000000,
+        "CEO": "full"
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned: 10 Million; Dy. Manager: 0.5 Million"
+    },
+    {
+      "clause": "3.2.5",
+      "nature": "Placing of works order for repair / over-hauling of tools and plants, vehicles and light machinery with calling quotations after administrative approval and technical sanction from the competent authority",
+      "limits": {
+        "MANAGER": 500000,
+        "CSCM": 1000000,
+        "CEO": "full"
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned: 5 Million; Dy. Manager: 0.05 Million; Asstt. Manager: 0.025 Million"
+    },
+    {
+      "clause": "3.2.6",
+      "nature": "Placing of works order for repair / over-hauling of tools and plants, vehicles and light machinery without calling quotations after administrative approval and technical sanction from the competent authority",
+      "limits": {
+        "MANAGER": 500000,
+        "CSCM": 2000000,
+        "CEO": "full"
+      },
+      "yearly_budget": null,
+      "note": "Subject to declaration of emergency by competent fora. GM Concerned: 3 Million; Dy. Manager: 0.1 Million; Asstt. Manager: 0.05 Million"
+    },
+    {
+      "clause": "3.3.1",
+      "nature": "Administrative approval for purchase of vehicles like standardized cars and utility vehicles including fabrication of body",
+      "limits": {
+        "CEO": 5000000
+      },
+      "yearly_budget": null,
+      "note": ""
+    },
+    {
+      "clause": "3.3.2",
+      "nature": "Technical sanction for purchase of vehicles like standardized cars and utility vehicles including fabrication of body",
+      "limits": {
+        "CEO": "full"
+      },
+      "yearly_budget": null,
+      "note": ""
+    },
+    {
+      "clause": "3.4.1",
+      "nature": "Hiring of special tools and plants, tractors and trailers etc.",
+      "limits": {
+        "XEN": 50000,
+        "MANAGER": 1000000,
+        "CSCM": 1000000
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned: 5 Million"
+    },
+    {
+      "clause": "4.1",
+      "nature": "Fixation of reserve stock limit",
+      "limits": {
+        "CSCM": "full"
+      },
+      "yearly_budget": null,
+      "note": "CE Concerned: Full Powers"
+    },
+    {
+      "clause": "5.1",
+      "nature": "Acceptance of tenders for construction, maintenance and repair works and also for supply of bricks, sand, bajri and gravel",
+      "limits": {
+        "XEN": 1000000,
+        "MANAGER": 5000000,
+        "CSCM": 10000000
+      },
+      "yearly_budget": null,
+      "note": "GM and CE (Dev): 40 Million"
+    },
+    {
+      "clause": "5.2",
+      "nature": "Acceptance of tenders for purchase of material",
+      "limits": {
+        "CSCM": 15000000
+      },
+      "yearly_budget": null,
+      "note": "GM & CE (Dev): 40 Million. Rest of this clause was not in the photo: check Manager / XEN limits"
+    },
+    {
+      "clause": "6.1",
+      "nature": "Acceptance of quotations / tenders for local purchase of stores, instruments, tools and plants, IT hardware and peripherals",
+      "limits": {
+        "MANAGER": 500000,
+        "CSCM": 2000000
+      },
+      "yearly_limits": {
+        "MANAGER": 3000000,
+        "CSCM": 10000000
+      },
+      "yearly_budget": null,
+      "note": "Subject to PPRA Rules / approved procurement policy. GM Concerned: 5 Million at a time & 25 Million in a year"
+    },
+    {
+      "clause": "6.2",
+      "nature": "Local purchase of stores, instruments, tools and plants without inviting quotations required for immediate incorporation in works to meet an emergency",
+      "limits": {
+        "XEN": 20000,
+        "MANAGER": 100000,
+        "CSCM": 200000
+      },
+      "yearly_limits": {
+        "XEN": 200000,
+        "MANAGER": 1000000,
+        "CSCM": 2000000
+      },
+      "yearly_budget": null,
+      "note": "Subject to PPRA Rules / approved procurement plan. GM Concerned: 0.5 Million at a time & 5 Million in a year"
+    },
+    {
+      "clause": "6.3",
+      "nature": "Special powers for local purchase of stores, instruments, tools and plants (other than proprietary, imported items) through quotation / tender and spare parts for air conditioning plant including training aids, ACs, multimedia, computers, T.V. sets, HVAC and electronic equipment",
+      "limits": {
+        "XEN": 20000,
+        "MANAGER": 100000,
+        "CSCM": 500000
+      },
+      "yearly_limits": {
+        "XEN": 200000,
+        "MANAGER": 1000000,
+        "CSCM": 5000000
+      },
+      "yearly_budget": null,
+      "note": "BoD: Full Powers; GM Concerned: 0.5 Million at a time & 5 Million p.a."
+    },
+    {
+      "clause": "10.2",
+      "nature": "Hiring of transport in emergent cases when company transport is not available",
+      "limits": {
+        "MANAGER": 15000,
+        "CSCM": 30000
+      },
+      "yearly_budget": null,
+      "note": "As per actual expenditure, at a time. GM Concerned: Rs. 50,000 at a time"
+    },
+    {
+      "clause": "10.4",
+      "nature": "Electricity, gas, water charges, property tax, duties and taxes for office buildings",
+      "limits": {
+        "CSCM": "full"
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned: Full Powers"
+    },
+    {
+      "clause": "10.5.1",
+      "nature": "Postage, telephone, courier charges, broadband internet / TV cable connections etc.",
+      "limits": {
+        "CSCM": "full"
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned: Full Powers"
+    },
+    {
+      "clause": "10.6",
+      "nature": "Purchase and repair of drawing and surveying instruments, furniture and office equipment including training aids / material, spare heaters, room coolers / water cooler, AC and HVAC plants",
+      "limits": {
+        "MANAGER": 100000,
+        "CSCM": 200000
+      },
+      "yearly_budget": null,
+      "note": "In each case. GM Concerned: 3 lac in each case"
+    },
+    {
+      "clause": "10.7",
+      "nature": "Entering into maintenance agreement on annual basis for items mentioned at 10.6",
+      "limits": {
+        "MANAGER": 200000,
+        "CSCM": 300000
+      },
+      "yearly_limits": {
+        "MANAGER": 200000,
+        "CSCM": 300000
+      },
+      "yearly_budget": null,
+      "note": "Per annum. GM Concerned: 0.5 Million per annum"
+    },
+    {
+      "clause": "10.8",
+      "nature": "Purchase of liveries",
+      "limits": {
+        "CSCM": 200000
+      },
+      "yearly_limits": {
+        "CSCM": 200000
+      },
+      "yearly_budget": null,
+      "note": "Per annum, subject to scale and standard approved by BoD. GM Concerned: 0.5 Million per annum"
+    },
+    {
+      "clause": "10.9",
+      "nature": "Printing charges",
+      "limits": {
+        "MANAGER": 100000,
+        "CSCM": 200000
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned: 0.3 Million"
+    },
+    {
+      "clause": "10.10",
+      "nature": "Copying and translation charges payable on documents obtained from other offices including charges of photocopies",
+      "limits": {
+        "CSCM": "full"
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned: Full Powers"
+    },
+    {
+      "clause": "10.11",
+      "nature": "Purchase of daily newspapers and tech periodicals for official use",
+      "limits": {
+        "XEN": "full",
+        "MANAGER": "full",
+        "CSCM": "full"
+      },
+      "yearly_budget": null,
+      "note": "Limited by number, not amount: XEN and Manager max one newspaper & one tech journal; CE / DG max two newspapers & one tech journal"
+    },
+    {
+      "clause": "10.12",
+      "nature": "Purchase of tech publications / reports, specification and maps / technical books and such other books for facilitating office business",
+      "limits": {
+        "MANAGER": 20000,
+        "CSCM": 100000
+      },
+      "yearly_limits": {
+        "MANAGER": 20000,
+        "CSCM": 100000
+      },
+      "yearly_budget": null,
+      "note": "Per annum. GM Concerned: 1 lac per annum"
+    },
+    {
+      "clause": "10.13",
+      "nature": "Purchase of technical / non-technical publications, books, periodicals, journals, magazines and other printed literature for the Company Library as recommended by the Chairman / Members BoD and Library Management Committee",
+      "limits": {
+        "CSCM": "full"
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned: Full Powers"
+    },
+    {
+      "clause": "10.14",
+      "nature": "Advertisement charges",
+      "limits": {
+        "XEN": 10000,
+        "MANAGER": 20000,
+        "CSCM": 50000
+      },
+      "yearly_budget": null,
+      "note": "In each case. GM / HR & Admn: Full Powers"
+    },
+    {
+      "clause": "10.16",
+      "nature": "Expenditure of binding work",
+      "limits": {
+        "SDO": 50000,
+        "XEN": 100000,
+        "MANAGER": 200000,
+        "CSCM": 300000,
+        "CEO": "full"
+      },
+      "yearly_limits": {
+        "SDO": 50000,
+        "XEN": 100000,
+        "MANAGER": 200000,
+        "CSCM": 300000
+      },
+      "yearly_budget": null,
+      "note": "Full Powers subject to a yearly maximum: SDO 50,000, XEN 1 lac, Manager 2 lac, CE / DG 3 lac, GM 5 lac per annum"
+    },
+    {
+      "clause": "10.17",
+      "nature": "Purchase of chemicals, papers, toners / cartridge refills for the printers",
+      "limits": {
+        "MANAGER": 100000,
+        "CSCM": 300000
+      },
+      "yearly_limits": {
+        "MANAGER": 100000,
+        "CSCM": 300000
+      },
+      "yearly_budget": null,
+      "note": "Per annum. GM Concerned: 5 lac per annum"
+    },
+    {
       "clause": "10.18",
       "nature": "Purchase of service postage stamps",
-      "limits": {"SDO": 5000, "XEN": 10000, "MANAGER": 20000, "CSCM": "full", "CEO": "full"},
+      "limits": {
+        "SDO": 5000,
+        "XEN": 10000,
+        "MANAGER": 20000,
+        "CSCM": "full",
+        "CEO": "full"
+      },
       "yearly_budget": 50000,
       "note": "Yearly budget is a DUMMY figure"
     },
     {
       "clause": "10.20",
       "nature": "Other contingent expenditure not covered under specific items (non-recurring)",
-      "limits": {"SDO": 5000, "XEN": 10000, "MANAGER": 30000, "CSCM": 50000, "CEO": "full"},
+      "limits": {
+        "SDO": 5000,
+        "XEN": 10000,
+        "MANAGER": 30000,
+        "CSCM": 50000,
+        "CEO": "full"
+      },
       "yearly_budget": 500000,
       "note": "In each case. GM / DG HR & Admn: 1 lac in each case. Yearly budget is a DUMMY figure"
     },
     {
       "clause": "10.21",
       "nature": "Purchase of computers, laptop, printer / plotter and computer related equipment with / without software",
-      "limits": {"MANAGER": 100000, "CSCM": 300000},
+      "limits": {
+        "MANAGER": 100000,
+        "CSCM": 300000
+      },
       "yearly_budget": 1000000,
       "note": "GM Concerned & DG HR & Admn: 0.5 Million. Yearly budget is a DUMMY figure"
     },
     {
       "clause": "10.22",
       "nature": "Purchase of software with license / renewal of license",
-      "limits": {"MANAGER": 25000, "CSCM": 50000},
+      "limits": {
+        "MANAGER": 25000,
+        "CSCM": 50000
+      },
       "yearly_budget": 200000,
       "note": "GM Concerned & DG HR & Admn: 0.1 Million. Yearly budget is a DUMMY figure"
     },
     {
+      "clause": "10.23",
+      "nature": "Repair / maintenance of computers and related equipment, execution / renewal of annual maintenance agreement",
+      "limits": {
+        "MANAGER": 100000
+      },
+      "yearly_budget": null,
+      "note": "Book says 'Manager IT & equivalent': 0.1 Million. GM Concerned & DG HR & Admn: 0.2 Million"
+    },
+    {
+      "clause": "10.24",
+      "nature": "Purchase and repair of CCTV, video camera, multimedia projector and smoke detector",
+      "limits": {
+        "MANAGER": 200000,
+        "CSCM": 300000
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned and DG HR & Admn: 0.5 Million"
+    },
+    {
+      "clause": "10.25",
+      "nature": "Hiring of services other than consultancy such as cleaning / tuck shop / canteen",
+      "limits": {
+        "MANAGER": 25000,
+        "CSCM": 50000
+      },
+      "yearly_budget": null,
+      "note": "In each case. GM Concerned and DG HR & Admn: 1 lac in each case"
+    },
+    {
+      "clause": "11.1.2",
+      "nature": "Lease of land, building and portion thereof belonging to the Company",
+      "limits": {
+        "CSCM": 300000
+      },
+      "yearly_budget": null,
+      "note": "Subject to open auction and lease period of two years at a time. GM Concerned and DG HR & Admn: 0.5 Million"
+    },
+    {
+      "clause": "11.3",
+      "nature": "To declare store material, instrument, tools and plants, equipment and vehicle parts as scrap",
+      "limits": {
+        "CSCM": 5000000,
+        "CEO": 50000000
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned: 30 Million"
+    },
+    {
+      "clause": "12.1.1",
+      "nature": "Payment under Court Order (Judicial and Quasi-Judicial Forums)",
+      "limits": {
+        "SDO": 50000,
+        "XEN": 100000,
+        "MANAGER": 300000,
+        "CSCM": 500000
+      },
+      "yearly_budget": null,
+      "note": "GM Concerned: 1 Million"
+    },
+    {
       "clause": "15.3(i)",
       "nature": "Serving meals / light refreshment to noteable persons attending gatherings / informal meetings / open kachehry",
-      "limits": {"MANAGER": 20000, "CSCM": 50000},
+      "limits": {
+        "MANAGER": 20000,
+        "CSCM": 50000
+      },
       "yearly_budget": 200000,
       "note": "In each case. Yearly budget is a DUMMY figure"
     },
     {
       "clause": "15.4",
       "nature": "Celebrations for the days of national / religious importance or any other international day",
-      "limits": {"CSCM": 100000},
+      "limits": {
+        "CSCM": 100000
+      },
       "yearly_budget": 300000,
       "note": "In each case. GM Concerned: 0.15 Million. Yearly budget is a DUMMY figure"
     },
     {
       "clause": "15.5(ii)",
       "nature": "Hospitality expenses for guests / visitors from public / private institutions, study tour, media, writers, film producers etc.",
-      "limits": {"MANAGER": 30000, "CSCM": 50000},
+      "limits": {
+        "MANAGER": 30000,
+        "CSCM": 50000
+      },
       "yearly_budget": 200000,
       "note": "In each case. Yearly budget is a DUMMY figure"
     },
     {
       "clause": "15.15",
       "nature": "Rental for heavy machinery like gantry crane and tower crane etc. to contractors for the construction of the projects",
-      "limits": {"CSCM": 2000000},
+      "limits": {
+        "CSCM": 2000000
+      },
       "yearly_budget": null,
       "note": "GM Concerned: 5 Million"
     },
     {
       "clause": "15.17.3",
       "nature": "Refreshment to trainees (other than mandatory trainings)",
-      "limits": {"CSCM": 100000},
+      "limits": {
+        "CSCM": 100000
+      },
       "yearly_budget": 300000,
       "note": "Manager CTC and Principal RTC: 0.05 Million. Yearly budget is a DUMMY figure"
     }
