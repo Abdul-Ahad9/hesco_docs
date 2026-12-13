@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -79,6 +80,18 @@ class Book:
         return left is None or amount <= left
 
 
+    def competent_all(self, parts, exclude_id: str = "") -> Optional[Authority]:
+        """Lowest authority that is at least as high as the one each clause needs for its share:
+        the highest of the per-clause lowest competent authorities. None if any clause has none."""
+        found = [self.competent(c, a, exclude_id) for c, a in parts]
+        if not found or None in found:
+            return None
+        return max(found, key=self.authorities.index)
+
+    def can_approve_all(self, parts, auth_id: str, exclude_id: str = "") -> bool:
+        return bool(parts) and all(self.can_approve(c, auth_id, a, exclude_id) for c, a in parts)
+
+
 def yearly_left(clause: Clause, auth_id: str, exclude_id: str = "") -> Optional[float]:
     """Room left this financial year in the authority's own yearly limit, or None if no limit."""
     cap = clause.yearly_limits.get(auth_id)
@@ -113,26 +126,81 @@ def load_book(path: Path = POWERS_FILE) -> Book:
     return Book(auths, clauses)
 
 
-def signature_chain(book: Book, clause_no: str, authority_id: str, amount: float,
-                    exclude_id: str = "") -> Optional[List[str]]:
+def approver(book: Book, parts, authority_id: str = "", exclude_id: str = "") -> Optional[Authority]:
+    """The chosen authority, or ('' = auto) the lowest one competent under every clause."""
+    return book.auth(authority_id) if authority_id else book.competent_all(parts, exclude_id)
+
+
+def signature_chain(book: Book, parts, authority_id: str = "", exclude_id: str = "") -> Optional[List[str]]:
     """Titles that sign after the Supervisor: every authority from the lowest up to the approving one.
     None when the approving authority can't be worked out (the template's default block is kept)."""
-    a = book.auth(authority_id) if authority_id else book.competent(clause_no, amount, exclude_id)
+    a = approver(book, parts, authority_id, exclude_id)
     if a is None:
         return None
-    ids = [x.id for x in book.authorities]
-    return [x.title for x in book.authorities[:ids.index(a.id) + 1]]
+    return [x.title for x in book.authorities[:book.authorities.index(a) + 1]]
 
 
-def resolve(book: Book, clause_no: str, authority_id: str, amount: float, exclude_id: str = ""):
-    """-> (clause_no, nature, authority_title) for filling the noting text.
-    authority_id '' means 'lowest competent'. Unknown parts become '____'."""
-    c = book.get(clause_no)
-    a = book.auth(authority_id) if authority_id else book.competent(clause_no, amount, exclude_id)
-    nature = c.nature if c else BLANK
-    if nature and nature != BLANK and not nature[:2].isupper():
-        nature = nature[0].lower() + nature[1:]
-    return ((clause_no or "").strip() or BLANK, nature, a.title if a else BLANK)
+def join_words(items: List[str]) -> str:
+    """['a'] -> 'a';  ['a', 'b'] -> 'a and b';  ['a', 'b', 'c'] -> 'a, b and c'."""
+    items = [i for i in items if i]
+    if len(items) < 2:
+        return "".join(items)
+    return ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def _nature(c: Optional[Clause]) -> str:
+    n = (c.nature if c else "").strip().rstrip(".")
+    if not n:
+        return BLANK
+    return n if n[:2].isupper() else n[0].lower() + n[1:]   # keep acronyms like 'IT ...'
+
+
+_SANCTION = re.compile(r"^(administrative approval|technical sanction)(?: to estimates)? (?:of|for|to) (.+)$")
+
+
+def _sanction(nature: str):
+    """'administrative approval of X' -> ('administrative approval', 'X'); other natures -> None."""
+    m = _SANCTION.match(nature)
+    return (m.group(1), m.group(2)) if m else None
+
+
+def resolve(book: Book, parts, authority_id: str = "", exclude_id: str = "", total: float | None = None):
+    """-> dict of texts for the noting tokens. authority_id '' means 'lowest competent'.
+    Unknown parts become '____'.
+      clause:  '10.20' or '6.2 and 10.20'
+      nature:  the clause natures, joined (each with its share when the amount is split between them)
+      accord:  what follows 'competent to accord': 'approval for local purchase of ...',
+               'administrative approval of ordinary repairs of buildings',
+               'administrative approval and technical sanction of ...' (same work under two clauses)
+      authority, many (more than one clause)"""
+    from .money import fmt
+    a = approver(book, parts, authority_id, exclude_id)
+    split = len(parts) > 1 and total is not None and any(abs(amt - total) > 0.5 for _, amt in parts)
+    natures = [_nature(book.get(c)) for c, _ in parts]
+    shares = [f", amounting to Rs. {fmt(amt)}" if split else "" for _, amt in parts]
+
+    sanctions = [_sanction(n) for n in natures]
+    if not split and len(parts) > 1 and all(sanctions) and len({s[1] for s in sanctions}) == 1:
+        # administrative approval + technical sanction of the same work: name the work once
+        kinds = list(dict.fromkeys(s[0] for s in sanctions))
+        accord = nature = f"{join_words(kinds)} of {sanctions[0][1]}"
+    else:
+        nature = join_words([n + sh for n, sh in zip(natures, shares)])
+        accords, said_approval = [], False
+        for n, s_, sh in zip(natures, sanctions, shares):
+            if s_ or n == BLANK:
+                accords.append(n + sh)
+            else:
+                accords.append(("for " if said_approval else "approval for ") + n + sh)
+                said_approval = True
+        accord = join_words(accords)
+    return {
+        "clause": join_words([c for c, _ in parts]) or BLANK,
+        "nature": nature or BLANK,
+        "accord": accord or f"approval for {BLANK}",
+        "authority": a.title if a else BLANK,
+        "many": len(parts) > 1,
+    }
 
 
 # ---------------------------------------------------------------- financial year
@@ -165,17 +233,25 @@ def save_register(entries: List[dict], path: Path = REGISTER_FILE) -> None:
     tmp.replace(path)
 
 
-def record(register_id: str, *, clause: str, authority: str, amount: float, subject: str,
+def parts_of(entry: dict) -> List[tuple]:
+    """[(clause, amount)] of a register entry. Older entries hold one clause and the whole amount."""
+    if entry.get("parts"):
+        return [(p["clause"], to_number(p["amount"])) for p in entry["parts"]]
+    return [(entry.get("clause", ""), to_number(entry.get("amount")))]
+
+
+def record(register_id: str, *, parts, authority: str, amount: float, subject: str,
            file: str, path: Path = REGISTER_FILE) -> str:
     """Add a noting to the register, or update it if register_id already exists
-    (re-generating the same noting must not count twice). Returns the id."""
+    (re-generating the same noting must not count twice). parts = [(clause, amount)]. Returns the id."""
     entries = load_register(path)
     entry = next((e for e in entries if register_id and e["id"] == register_id), None)
     if entry is None:
         entry = {"id": register_id or uuid.uuid4().hex[:12], "created": dt.datetime.now().isoformat(timespec="seconds"),
                  "approved": False, "approved_on": None}
         entries.append(entry)
-    entry.update(clause=clause, authority=authority, amount=amount, subject=subject, file=file)
+    entry.update(clause=", ".join(c for c, _ in parts), parts=[{"clause": c, "amount": a} for c, a in parts],
+                 authority=authority, amount=amount, subject=subject, file=file)
     save_register(entries, path)
     return entry["id"]
 
@@ -196,9 +272,10 @@ def delete_entry(entry_id: str, path: Path = REGISTER_FILE) -> None:
 
 def used_budget(clause_no: str, fy: str | None = None, exclude_id: str = "",
                 path: Path = REGISTER_FILE, authority: str | None = None) -> float:
-    """Sum of APPROVED notings under this clause in the financial year
+    """Sum of APPROVED notings' shares under this clause in the financial year
     (only those approved by `authority`, if given)."""
     fy = fy or fiscal_year()
-    return sum(to_number(e.get("amount")) for e in load_register(path)
-               if e.get("approved") and e.get("clause") == clause_no and fy_of(e) == fy
-               and e["id"] != exclude_id and (authority is None or e.get("authority") == authority))
+    return sum(a for e in load_register(path)
+               if e.get("approved") and fy_of(e) == fy and e["id"] != exclude_id
+               and (authority is None or e.get("authority") == authority)
+               for c, a in parts_of(e) if c == clause_no)

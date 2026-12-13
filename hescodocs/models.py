@@ -8,15 +8,19 @@ Text fields may use **bold** and *italic* markers.
 Noting paragraphs may use these tokens, which the generator fills in:
     {AMOUNT}        -> Rs. 29,670/- (Rupees Twenty-Nine Thousand Six Hundred Seventy Only)
     {AMOUNT_SHORT}  -> Rs. 29,670/- only
-    {CLAUSE}        -> 10.20
+    {CLAUSE}        -> 10.20        (several clauses: "6.2 and 10.20", and "Clause" becomes "Clauses")
     {NATURE}        -> other contingent expenditure not covered under specific items (non-recurring)
-    {AUTHORITY}     -> Executive Engineer (CWD)   (lowest competent for the total, or the one chosen)
+    {AUTHORITY}     -> Executive Engineer (CWD)   (lowest competent for the amount under each clause,
+                                                   or the one chosen)
+A noting may cite several clauses. An item with its own clause counts only under that clause;
+an item without one counts under every clause of the noting (e.g. administrative approval and
+technical sanction of the same work).
 """
 from __future__ import annotations
 
 from typing import List
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from .money import to_number
 
@@ -27,6 +31,10 @@ class NotingItem(BaseModel):
     quantity: float = Field(description="Number only, e.g. 2")
     unit: str = Field(description="Unit as written: 'No.', 'Set', 'Kg', 'Rft', 'Job', etc.")
     rate: float = Field(description="Rate in rupees, number only")
+    clause: str = Field(
+        default="",
+        description="Only when the noting cites more than one clause and this item falls under one of "
+                    "them: that clause number. Otherwise empty.")
 
     @property
     def amount(self) -> float:
@@ -45,9 +53,10 @@ class NotingSection(BaseModel):
 
 class Noting(BaseModel):
     subject: str = Field(description="Subject in UPPER CASE")
-    clause: str = Field(
-        default="",
-        description="Clause number from the Book of Financial Powers list, e.g. '10.20'. Empty if none fits.")
+    clauses: List[str] = Field(
+        default_factory=list,
+        description="Clause numbers from the Book of Financial Powers list, e.g. ['10.20']. Usually one; "
+                    "more only when the work clearly falls under more than one. Empty list if none fits.")
     authority: str = Field(
         default="",
         description="Leave empty: the app picks the lowest competent authority for the total.")
@@ -66,11 +75,44 @@ class Noting(BaseModel):
     paragraphs_after: List[str] = Field(
         description="Numbered paragraphs after the table. Use {AMOUNT} / {AMOUNT_SHORT} tokens for the total.")
 
+    @model_validator(mode="before")
+    @classmethod
+    def _old_single_clause(cls, v):
+        """Notings saved before several clauses were allowed have "clause": "10.20"."""
+        if isinstance(v, dict) and "clause" in v:
+            v = dict(v)
+            old = str(v.pop("clause") or "").strip()
+            if old and not v.get("clauses"):
+                v["clauses"] = [old]
+        return v
+
     @property
     def total(self) -> float:
         if any(s.items for s in self.sections):
             return sum(s.total for s in self.sections)
         return to_number(self.lump_sum)
+
+    @property
+    def items(self) -> List[NotingItem]:
+        return [i for s in self.sections for i in s.items]
+
+    @property
+    def clause_list(self) -> List[str]:
+        """Chosen clauses, then any clause set only on an item, without repeats."""
+        out = []
+        for c in [*self.clauses, *(i.clause for i in self.items)]:
+            c = (c or "").strip()
+            if c and c not in out:
+                out.append(c)
+        return out
+
+    def clause_parts(self) -> List[tuple]:
+        """[(clause, amount under it)]. Items without a clause count under every clause."""
+        if not self.items:
+            return [(c, self.total) for c in self.clause_list]
+        parts = [(c, sum(i.amount for i in self.items if (i.clause or "").strip() in ("", c)))
+                 for c in self.clause_list]
+        return [(c, a) for c, a in parts if a > 0] or parts   # a chosen clause no item falls under
 
 
 # ------------------------------------------------- Labour payment hand receipt

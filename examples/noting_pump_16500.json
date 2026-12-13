@@ -1,6 +1,8 @@
 {
   "subject": "APPROVAL FOR REPAIR OF WATER SUPPLY PUMP INSTALLED AT MAIN OVERHEAD TANK, POWER WING COLONY, HESCO HYDERABAD",
-  "clause": "3.2.1",
+  "clauses": [
+    "3.2.1"
+  ],
   "authority": "",
   "register_id": "",
   "paragraphs_before": [
@@ -14,6 +16,6 @@
     "The estimated cost of the repair work, inclusive of labour and service charges and worked out as per prevailing local market rates, comes to {AMOUNT}.",
     "As per the **Book of Financial Powers of Distribution Companies**, vide **Clause {CLAUSE}**, the **{AUTHORITY}** is competent to accord approval for such repair works within the delegated financial powers.",
     "In view of the above, the case is submitted for kind approval of the **{AUTHORITY}** for the repair of the water supply pump installed at the Main Overhead Tank, Power Wing Colony, HESCO Hyderabad, at an estimated cost of {AMOUNT_SHORT}, please.",
-    "**Payment may be claimed/received through Hand Receipt against the said expenditure.**"
+    "**Payment against the said expenditure may be claimed through Hand Receipt.**"
   ]
 }

@@ -43,7 +43,8 @@ Writing tips on the review screen:
 ## 3. Financial powers and the approvals register
 
 - **`financial_powers.json`** holds the clauses: clause no., nature, per-case limit for each authority (`"full"` = Full Powers; leave an authority out if it has no power), and `yearly_budget` (`null` = no yearly limit). Add new clauses by copying an existing block.
-- On the noting screen, choose the **Clause**. The app picks the lowest authority whose limit covers the total, and you can override it. Paragraphs use `{CLAUSE}`, `{NATURE}` and `{AUTHORITY}`, which are filled in automatically. Gemini suggests the clause.
+- On the noting screen, choose the **Clause(s)**. The app picks the lowest authority whose limit covers the total, and you can override it. Paragraphs use `{CLAUSE}`, `{NATURE}` and `{AUTHORITY}`, which are filled in automatically. Gemini suggests the clause.
+- A noting can cite **several clauses**. Choose them all; then, in the items table, set each item's *Clause* (e.g. 6.2 for purchased items, 10.20 for labour) so its amount counts under that clause only. Items left without a clause count under every clause (e.g. administrative approval and technical sanction of the same work). Each clause's share is checked against that clause's limits, the noting goes up to the highest authority any clause needs, and the register counts each share under its own clause.
 - Each generated noting is added to **📒 Approvals register** (sidebar). Tick *Approved* once it is signed, or untick it. Only approved notings count against a clause's yearly budget (1 July – 30 June). The register is saved in `output/register.json`.
 
 ## 4. Teaching it your style

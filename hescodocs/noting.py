@@ -20,12 +20,35 @@ TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "noting_templa
 
 def fill_tokens(text: str, data: Noting, book: powers.Book | None = None) -> str:
     total = data.total
-    clause, nature, authority = powers.resolve(book or powers.load_book(), data.clause, data.authority, total,
-                                               data.register_id)
+    r = powers.resolve(book or powers.load_book(), data.clause_parts(), data.authority, data.register_id, total)
     full = f"**Rs. {fmt(total)} ({amount_in_words(total)})**"
     short = f"**Rs. {fmt(total)} only**"
-    return ((text or "").replace("{AMOUNT_SHORT}", short).replace("{AMOUNT}", full)
-            .replace("{CLAUSE}", clause).replace("{NATURE}", nature).replace("{AUTHORITY}", authority))
+    text = text or ""
+    if r["many"]:
+        text = re.sub(r"\bClause(\**\s*\{CLAUSE\})", r"Clauses\1", text)
+        text = re.sub(r"\bclause(\**\s*\{CLAUSE\})", r"clauses\1", text)
+    # "accord approval for {NATURE}" -> "accord administrative approval of ..." / "accord approval for ..."
+    text = re.sub(r"\baccord (?:the )?approval (?:for|of) \{NATURE\}", lambda _: "accord " + r["accord"], text)
+    return (text.replace("{AMOUNT_SHORT}", short).replace("{AMOUNT}", full)
+            .replace("{CLAUSE}", r["clause"]).replace("{NATURE}", r["nature"])
+            .replace("{AUTHORITY}", r["authority"]))
+
+
+def tidy(text: str) -> str:
+    """Light clean-up of a paragraph: single spaces, no space before punctuation, a capital first
+    letter and a full stop at the end. **bold** markers are left in place."""
+    t = re.sub(r"[ \t]+", " ", (text or "").strip())
+    t = re.sub(r" +([,.;:)])", r"\1", t)
+    t = re.sub(r"\( +", "(", t)
+    t = re.sub(r"([,;])(?=[A-Za-z])", r"\1 ", t)
+    t = re.sub(r"\binfront of\b", "in front of", t)
+    t = re.sub(r"\.{2,}(?=\**$)", ".", t)
+    m = re.match(r"^(\**)([a-z])", t)
+    if m:
+        t = m.group(1) + m.group(2).upper() + t[m.end():]
+    if t and not re.search(r"[.:?!]\**$", t):
+        t = re.sub(r"(\**)$", r".\1", t, count=1)
+    return t
 
 
 def _text_runs(p_el):
@@ -204,7 +227,7 @@ def _build(data: Noting, out_path: str | Path, template: str | Path = TEMPLATE,
     def numbered(text):
         p = copy.deepcopy(proto_num)
         du.clear_text_runs(p)
-        du.write_markup(p, fill_tokens(text, data, book), body_rpr)
+        du.write_markup(p, tidy(fill_tokens(text, data, book)), body_rpr)
         return p
 
     anchor = subject_p
@@ -221,7 +244,7 @@ def _build(data: Noting, out_path: str | Path, template: str | Path = TEMPLATE,
     if has_table:
         intro = copy.deepcopy(proto_intro)
         du.clear_text_runs(intro)
-        du.write_markup(intro, data.table_intro or "The estimated expenditure is as under:", intro_rpr)
+        du.write_markup(intro, tidy(data.table_intro or "The estimated expenditure is as under:"), intro_rpr)
         insert(intro)
         body.remove(table)
         _fill_table(table, data)
@@ -243,7 +266,7 @@ def _build(data: Noting, out_path: str | Path, template: str | Path = TEMPLATE,
         for e in sig:
             if not _plain(e):
                 body.remove(e)
-        chain = powers.signature_chain(book, data.clause, data.authority, data.total, data.register_id)
+        chain = powers.signature_chain(book, data.clause_parts(), data.authority, data.register_id)
         if chain and len(labels) >= 2:
             # rebuild the numbered titles from the template's SDO line, up to the approving authority
             proto_label = copy.deepcopy(labels[1])
@@ -276,6 +299,16 @@ def _build(data: Noting, out_path: str | Path, template: str | Path = TEMPLATE,
     return out_path, [_squash(_plain(e)) for e in labels]
 
 
+def _fit_row(tr):
+    """The template's rows have an exact height, which cuts a long description to its first line.
+    Make the height a minimum instead, and drop the space after each cell's text (the exact height
+    used to hide it), so one-line rows keep their size and long ones grow."""
+    du.row_height_at_least(tr)
+    for sp in tr.iter(qn("w:spacing")):
+        if sp.getparent().tag == qn("w:pPr"):
+            sp.set(qn("w:after"), "0")
+
+
 def _fill_table(table, data: Noting):
     rows = table.findall(qn("w:tr"))
     proto_title = copy.deepcopy(rows[1])
@@ -295,6 +328,7 @@ def _fill_table(table, data: Noting):
         if title:
             tr = copy.deepcopy(proto_title)
             du.set_cell(du.cells(tr)[0], f"{letter}. {title}" if multi else title)
+            _fit_row(tr)
             table.append(tr)
         for n, item in enumerate(sec.items, 1):
             tr = copy.deepcopy(proto_item)
@@ -305,6 +339,7 @@ def _fill_table(table, data: Noting):
             du.set_cell(c[2], qty)
             du.set_cell(c[3], fmt(item.rate))
             du.set_cell(c[4], fmt(item.amount))
+            _fit_row(tr)
             table.append(tr)
         if multi:
             tr = copy.deepcopy(proto_sub)
@@ -312,6 +347,7 @@ def _fill_table(table, data: Noting):
             du.set_cell(c[0], "")
             du.set_cell(c[1], f"Sub-Total ({letter})")
             du.set_cell(c[2], fmt(sec.total))
+            _fit_row(tr)
             table.append(tr)
 
     tr = copy.deepcopy(proto_grand)
@@ -320,4 +356,5 @@ def _fill_table(table, data: Noting):
     label = f"Grand Total ({'+'.join(letters[:len(sections)])})" if multi else "Total"
     du.set_cell(c[1], label)
     du.set_cell(c[2], f"Rs. {fmt(data.total)}")
+    _fit_row(tr)
     table.append(tr)

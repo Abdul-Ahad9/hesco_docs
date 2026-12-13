@@ -50,6 +50,12 @@ LANGUAGE (this is an official file of a Pakistani public-sector company; it must
 - Complete sentences, no contractions, no slang, no exclamation marks, no rhetorical or flowery language.
   Do not exaggerate and do not add facts, reasons or urgency that the page does not give.
 - One idea per paragraph, normally 2 to 4 sentences. Do not repeat the same point in two paragraphs.
+- Check every sentence before returning it: subject-verb agreement, articles (a / an / the), consistent
+  tense (past tense for what was done: "an inspection was carried out", present perfect for the
+  condition found: "the motor has become unserviceable", "the street lights have been damaged").
+  Split long run-on sentences. Avoid "the same" as a pronoun and needless words such as "duly",
+  "accordingly" twice, or "the undersigned" in every sentence.
+- Write numbers of items as "02 Nos.", "01 No." in the text, matching the table.
 - Dates as dd.mm.yyyy. Designations with capitals: Executive Engineer, Sub-Divisional Officer, Pump Operator.
 - Item descriptions in Title Case with standard trade names: "G.I. Pipe 1/2\\"", "Bib Cock (C.P.)",
   "Wash Hand Basin with Accessories", "Labour Charges".
@@ -66,19 +72,25 @@ STRUCTURE:
   One block with no heading -> one section with title "".
 - lump_sum: if the page only gives one total amount (no item list), put it here and leave sections empty.
 - paragraphs_after, in this order:
-  1. total: "The total estimated expenditure for the above-mentioned works comes to {AMOUNT}."
+  1. total: "The total cost of the above-mentioned works is estimated at {AMOUNT}."
      (the generator writes the amount and the amount in words).
   2. competency, with tokens exactly like this:
      "As per the **Book of Financial Powers of Distribution Companies**, vide **Clause {CLAUSE}**,
      the **{AUTHORITY}** is competent to accord approval for {NATURE} within the delegated financial powers."
+     Keep "Clause {CLAUSE}" and "accord approval for {NATURE}" word for word, even with several clauses:
+     the app turns them into "Clauses 6.2 and 10.20" and "accord administrative approval of ..." itself.
   3. request: "In view of the above, the case is submitted for kind approval of the **{AUTHORITY}**
      for <the work and location> at an estimated cost of {AMOUNT_SHORT}, please."
-  4. only if the page mentions hand receipt payment: "**Payment may be claimed/received through Hand
-     Receipt against the said expenditure.**"
+  4. only if the page mentions hand receipt payment: "**Payment against the said expenditure may be
+     claimed through Hand Receipt.**"
   Never write a clause number or an authority name in the text: always use {CLAUSE} and {AUTHORITY}.
   The app fills them in and picks the lowest authority competent for the total.
-- clause: choose the clause number from the CLAUSE LIST below whose nature best fits the work.
-  If the page writes a clause number, use that one. If nothing fits, use "" and add a warning.
+- clauses: the clause number(s) from the CLAUSE LIST below whose nature best fits the work, normally one.
+  If the page writes clause numbers, use those. If nothing fits, use [] and add a warning.
+  Use more than one only when the page says so or the work plainly has parts of different natures,
+  e.g. local purchase of stores (6.2) plus labour / repair charges (10.20 or 3.2.1). Then give each
+  item the "clause" it falls under; leave an item's clause "" if it falls under every clause cited.
+  With a single clause, leave every item's clause "".
   Leave "authority" and "register_id" empty.
 - Do not write the signature block (Supervisor / SDO / XEN); the template already has it.
 """
@@ -171,8 +183,10 @@ def extract(kind: str, images: List[Tuple[bytes, str]], api_key: str | None = No
     data, warnings = parsed.data, list(parsed.warnings)
     if kind == "noting":
         data.authority, data.register_id = "", ""
-        if data.clause and not load_book().get(data.clause):
-            warnings.append(f"Gemini suggested clause '{data.clause}', which is not in financial_powers.json")
+        book = load_book()
+        for c in data.clause_list:
+            if not book.get(c):
+                warnings.append(f"Gemini suggested clause '{c}', which is not in financial_powers.json")
     return data, warnings
 
 

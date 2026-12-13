@@ -1,6 +1,8 @@
 {
   "subject": "APPROVAL FOR REPAIR AND MAINTENANCE OF DIFFERENT RESIDENTIAL AND NON-RESIDENTIAL BUILDINGS IN POWER WING COLONY, HESCO HYDERABAD",
-  "clause": "2.2.1",
+  "clauses": [
+    "2.2.1"
+  ],
   "authority": "",
   "register_id": "",
   "paragraphs_before": [
@@ -122,9 +124,9 @@
   ],
   "lump_sum": 0,
   "paragraphs_after": [
-    "The total estimated expenditure for the above-mentioned repair and maintenance works comes to {AMOUNT}.",
+    "The total cost of the above-mentioned repair and maintenance works is estimated at {AMOUNT}.",
     "As per the **Book of Financial Powers of Distribution Companies**, vide **Clause {CLAUSE}**, the **{AUTHORITY}** is competent to accord approval for ordinary repair and maintenance works of buildings within the delegated financial powers.",
     "In view of the above, the case is submitted for kind approval of the **{AUTHORITY}** for carrying out the above-mentioned repair and maintenance works at A-1 Bungalow (Chairman BOD Office), Flat No. B-11, Room No. 12 Bachelor Hostel, and the Toilet and Wazu Khana attached to the Mosque, Power Wing Colony, HESCO Hyderabad, at an estimated cost of {AMOUNT_SHORT}, please.",
-    "**Payment may be claimed/received through Hand Receipt against the said expenditure.**"
+    "**Payment against the said expenditure may be claimed through Hand Receipt.**"
   ]
 }

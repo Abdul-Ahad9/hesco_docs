@@ -67,6 +67,7 @@ def ver(kind):
 
 
 def set_data(kind, data: dict, warnings=None):
+    data = DOC_TYPES[kind][1].model_validate(data).model_dump()   # brings older saved files up to date
     st.session_state[f"{kind}_data"] = data
     st.session_state[f"{kind}_warn"] = warnings or []
     st.session_state[f"{kind}_ver"] = ver(kind) + 1
@@ -84,14 +85,14 @@ def blank(kind) -> dict:
                           "Accordingly, a physical inspection was carried out and it was observed that ",
                       ], sections=[],
                       paragraphs_after=[
-                          "The total estimated expenditure for the above-mentioned works comes to {AMOUNT}.",
+                          "The total cost of the above-mentioned works is estimated at {AMOUNT}.",
                           "As per the **Book of Financial Powers of Distribution Companies**, vide "
                           "**Clause {CLAUSE}**, the **{AUTHORITY}** is competent to accord approval for {NATURE} "
                           "within the delegated financial powers.",
                           "In view of the above, the case is submitted for kind approval of the **{AUTHORITY}** "
                           "for carrying out the above-mentioned works at an estimated cost of {AMOUNT_SHORT}, "
                           "please.",
-                          "**Payment may be claimed/received through Hand Receipt against the said expenditure.**",
+                          "**Payment against the said expenditure may be claimed through Hand Receipt.**",
                       ]).model_dump()
     if kind == "labour":
         return LabourReceipt(receiver_name="", father_name="", work_text="",
@@ -166,7 +167,8 @@ if page == "📚 Financial powers":
 if page == "📒 Approvals register":
     st.title("📒 Approvals register")
     st.caption("Every noting you generate is listed here. Tick **Approved** when it is signed; only approved "
-               "notings count against the clause's yearly budget (financial year 1 July – 30 June).")
+               "notings count against the clause's yearly budget (financial year 1 July – 30 June). A noting "
+               "under several clauses counts each clause's share under that clause.")
     entries = powers.load_register()
     fys = sorted({powers.fy_of(e) for e in entries} | {powers.fiscal_year()}, reverse=True)
     fy = st.selectbox("Financial year", fys)
@@ -175,11 +177,11 @@ if page == "📒 Approvals register":
     # budget summary
     summary = []
     for c in book.clauses:
-        mine = [e for e in shown if e.get("clause") == c.clause]
+        mine = [(e, a) for e in shown for cl, a in powers.parts_of(e) if cl == c.clause]
         if not mine and c.yearly_budget is None:
             continue
-        used = sum(e["amount"] for e in mine if e.get("approved"))
-        pending = sum(e["amount"] for e in mine if not e.get("approved"))
+        used = sum(a for e, a in mine if e.get("approved"))
+        pending = sum(a for e, a in mine if not e.get("approved"))
         summary.append({"Clause": c.clause, "Nature": c.nature,
                         "Yearly budget": "No limit" if c.yearly_budget is None else f"{c.yearly_budget:,.0f}",
                         "Approved": f"{used:,.0f}", "Pending": f"{pending:,.0f}",
@@ -195,7 +197,8 @@ if page == "📒 Approvals register":
     df = pd.DataFrame([{
         "id": e["id"], "Approved": bool(e.get("approved")),
         "Approved on": dt.date.fromisoformat(e["approved_on"]) if e.get("approved_on") else None,
-        "Created": e.get("created", "")[:16].replace("T", " "), "Clause": e.get("clause", ""),
+        "Created": e.get("created", "")[:16].replace("T", " "),
+        "Clause": ", ".join(c for c, _ in powers.parts_of(e)),
         "Authority": titles.get(e.get("authority"), e.get("authority", "")),
         "Amount": e.get("amount", 0), "Subject": e.get("subject", ""), "File": e.get("file", ""),
         "Delete": False} for e in sorted(shown, key=lambda e: e.get("created", ""), reverse=True)])
@@ -275,7 +278,7 @@ for w in st.session_state.get(f"{kind}_warn", []):
 st.subheader("2. Review and correct")
 st.caption("Amounts, totals and 'Rupees … Only' are calculated automatically. "
            "Use **bold** for bold text. In notings, {AMOUNT} and {AMOUNT_SHORT} insert the total; "
-           "{CLAUSE}, {NATURE} and {AUTHORITY} come from the clause and authority chosen below the table.")
+           "{CLAUSE}, {NATURE} and {AUTHORITY} come from the clause(s) and authority chosen below the table.")
 k = f"{kind}{ver(kind)}"
 
 
@@ -300,10 +303,15 @@ if kind == "noting":
         paras_to_text(data["paragraphs_before"]), height=200, key=f"pb{k}"))
 
     rows = [{"section": s["title"], **i} for s in data["sections"] for i in s["items"]]
-    df = pd.DataFrame(rows or [], columns=["section", "description", "quantity", "unit", "rate"])
+    df = pd.DataFrame(rows or [], columns=["section", "description", "quantity", "unit", "rate", "clause"])
+    df["clause"] = df["clause"].fillna("")
     st.markdown("**Estimate items**: rows with the same *section* text are grouped under one heading "
                 "(A, B, C…). Leave *section* empty if there's only one group. Leave the table empty for a "
-                "lump-sum noting.")
+                "lump-sum noting. *Clause* is only for notings under more than one clause: pick the clause an "
+                "item falls under (e.g. 6.2 for purchased items, 10.20 for labour); leave it empty if the item "
+                "falls under all the noting's clauses.")
+    item_clauses = [""] + [c.clause for c in book.clauses]
+    item_clauses += sorted({c for c in df["clause"] if c and c not in item_clauses})
     df = st.data_editor(df, num_rows="dynamic", width="stretch", key=f"items{k}",
                         column_config={
                             "section": st.column_config.TextColumn("Section / location", width="medium"),
@@ -311,8 +319,10 @@ if kind == "noting":
                             "quantity": st.column_config.NumberColumn("Qty", min_value=0, format="%g"),
                             "unit": st.column_config.TextColumn("Unit", width="small"),
                             "rate": st.column_config.NumberColumn("Rate (Rs.)", min_value=0, format="%g"),
+                            "clause": st.column_config.SelectboxColumn("Clause", options=item_clauses,
+                                                                       width="small"),
                         })
-    df = df.dropna(how="all")
+    df = df.dropna(how="all", subset=["section", "description", "quantity", "unit", "rate"])
     sections = []
     for _, r in df.iterrows():
         if not str(r.get("description") or "").strip():
@@ -325,7 +335,8 @@ if kind == "noting":
         sections[-1]["items"].append({"description": str(r["description"]).strip(),
                                       "quantity": to_number(r["quantity"]),
                                       "unit": "" if pd.isna(r["unit"]) else str(r["unit"]),
-                                      "rate": to_number(r["rate"])})
+                                      "rate": to_number(r["rate"]),
+                                      "clause": "" if pd.isna(r["clause"]) else str(r["clause"]).strip()})
     data["sections"] = sections
     if not sections:
         data["lump_sum"] = st.number_input("Lump-sum amount (Rs.), used when there are no items",
@@ -410,8 +421,11 @@ with st.container(border=True):
         for s in doc.sections:
             for i in s.items:
                 lines.append({"Section": s.title, "Item": i.description, "Qty": i.quantity, "Rate": fmt(i.rate),
-                              "Amount": fmt(i.amount)})
-        st.dataframe(pd.DataFrame(lines), width="stretch", hide_index=True)
+                              "Amount": fmt(i.amount), "Clause": i.clause or "all"})
+        lines = pd.DataFrame(lines)
+        if not any(i.clause for i in doc.items):
+            lines = lines.drop(columns="Clause")
+        st.dataframe(lines, width="stretch", hide_index=True)
     if kind == "labour" and doc.rows:
         st.dataframe(pd.DataFrame([{"Description": r.description, "Calc": f"{r.labourers:g} × {r.days:g} × {r.rate:g}",
                                     "Amount": fmt(r.amount)} for r in doc.rows]),
@@ -423,69 +437,95 @@ with st.container(border=True):
 if kind == "noting":
     with st.container(border=True):
         st.markdown("**Book of Financial Powers**")
-        clause_opts = [""] + [c.clause for c in book.clauses]
-        if data.get("clause") and data["clause"] not in clause_opts:
-            clause_opts.append(data["clause"])
+        clause_opts = [c.clause for c in book.clauses]
+        clause_opts += [c for c in data.get("clauses") or [] if c not in clause_opts]
         c1, c2 = st.columns(2)
-        data["clause"] = c1.selectbox(
-            "Clause", clause_opts, index=clause_opts.index(data.get("clause") or ""), key=f"cl{k}",
-            format_func=lambda x: "— choose —" if not x else
-            (f"{x} · {book.get(x).nature}" if book.get(x) else f"{x} (not in financial_powers.json)"))
-        clause = book.get(data["clause"])
+        data["clauses"] = c1.multiselect(
+            "Clause(s)", clause_opts, default=[c for c in data.get("clauses") or [] if c in clause_opts],
+            key=f"cl{k}", placeholder="— choose —",
+            help="Usually one. Choose more when the noting falls under several clauses, e.g. purchase of "
+                 "items (6.2) together with labour (10.20), or administrative approval and technical sanction.",
+            format_func=lambda x: f"{x} · {book.get(x).nature}" if book.get(x) else f"{x} (not in financial_powers.json)")
+        doc = model_cls.model_validate(data)
+        parts = doc.clause_parts()
         rid = data.get("register_id", "")
-        auto = book.competent(data["clause"], doc.total, rid)
+        auto = book.competent_all(parts, rid)
         auth_opts = [""] + [a.id for a in book.authorities]
         if data.get("authority") not in auth_opts:
             data["authority"] = ""
+        single = book.get(parts[0][0]) if len(parts) == 1 else None
         data["authority"] = c2.selectbox(
             "Approving authority", auth_opts, index=auth_opts.index(data.get("authority") or ""),
             key=f"au{k}",
             format_func=lambda x: (f"Auto: {auto.title if auto else '____'}" if not x else
-                                   f"{book.auth(x).title}" + (f" (up to {clause.limit_text(x)})" if clause else "")))
+                                   f"{book.auth(x).title}" + (f" (up to {single.limit_text(x)})" if single else "")))
 
-        if not data["clause"]:
+        extra_cl = [c for c in doc.clause_list if c not in data["clauses"]]
+        if extra_cl:
+            st.info(f"Clause {', '.join(extra_cl)} is set on some items, so it is cited in the noting too.")
+        unused = [c for c in data["clauses"] if c not in dict(parts)]
+        if unused:
+            st.warning(f"No item falls under clause {', '.join(unused)} (every item has another clause), "
+                       "so it is left out of the noting.")
+        unknown = [c for c, _ in parts if not book.get(c)]
+        if not parts:
             st.warning("Choose the clause. {CLAUSE}, {NATURE} and {AUTHORITY} will print as ____ until you do.")
-        elif not clause:
-            st.warning(f"Clause {data['clause']} is not in financial_powers.json, so the authority can't be "
+        elif unknown:
+            st.warning(f"Clause {', '.join(unknown)} is not in financial_powers.json, so the authority can't be "
                        "worked out. Add it to the file or choose another clause.")
         else:
-            # authorities whose per-case limit is enough but whose own yearly limit is used up
-            for a in book.authorities:
-                left = powers.yearly_left(clause, a.id, rid)
-                lim = clause.limits.get(a.id)
-                if left is not None and lim is not None and doc.total <= lim and doc.total > left:
-                    st.warning(f"{a.title}: only Rs. {max(left, 0):,.0f} left of the yearly limit "
-                               f"Rs. {clause.yearly_limits[a.id]:,.0f} under clause {clause.clause} "
-                               f"(FY {powers.fiscal_year()}), so it can't approve this noting.")
+            if len(parts) > 1:
+                st.dataframe(pd.DataFrame([{
+                    "Clause": c, "Nature": book.get(c).nature, "Amount (Rs.)": fmt(a),
+                    "Lowest competent": getattr(book.competent(c, a, rid), "title", "none")}
+                    for c, a in parts]), width="stretch", hide_index=True)
+                untagged = [i for i in doc.items if not i.clause]
+                if doc.items and untagged and len({a for _, a in parts}) > 1:
+                    st.caption(f"{len(untagged)} item(s) without a clause count under every clause.")
+            for clause_no, amt in parts:
+                clause = book.get(clause_no)
+                # authorities whose per-case limit is enough but whose own yearly limit is used up
+                for a in book.authorities:
+                    left = powers.yearly_left(clause, a.id, rid)
+                    lim = clause.limits.get(a.id)
+                    if left is not None and lim is not None and amt <= lim and amt > left:
+                        st.warning(f"{a.title}: only Rs. {max(left, 0):,.0f} left of the yearly limit "
+                                   f"Rs. {clause.yearly_limits[a.id]:,.0f} under clause {clause.clause} "
+                                   f"(FY {powers.fiscal_year()}), so it can't approve Rs. {fmt(amt)} under it.")
             if data["authority"]:
-                if not book.can_approve(clause.clause, data["authority"], doc.total, rid):
-                    st.error(f"{book.auth(data['authority']).title} cannot approve Rs. {fmt(doc.total)} under "
-                             f"clause {clause.clause} (limit: {clause.limit_text(data['authority'])}).")
-                elif auto and auto.id != data["authority"]:
-                    st.info(f"Lower authority {auto.title} could already approve this amount.")
+                bad = [(c, a) for c, a in parts if not book.can_approve(c, data["authority"], a, rid)]
+                for c, a in bad:
+                    st.error(f"{book.auth(data['authority']).title} cannot approve Rs. {fmt(a)} under "
+                             f"clause {c} (limit: {book.get(c).limit_text(data['authority'])}).")
+                if not bad and auto and auto.id != data["authority"]:
+                    st.info(f"Lower authority {auto.title} could already approve this noting.")
             elif auto:
-                st.success(f"{auto.title} is the lowest authority competent for Rs. {fmt(doc.total)} "
-                           f"under clause {clause.clause}.")
+                under = f"clause {parts[0][0]}" if len(parts) == 1 else "every clause cited"
+                st.success(f"{auto.title} is the lowest authority competent for Rs. {fmt(doc.total)} under {under}.")
             else:
-                st.error(f"None of the listed authorities can approve Rs. {fmt(doc.total)} under clause "
-                         f"{clause.clause}. Limits: " + ", ".join(
-                             f"{a.title} {clause.limit_text(a.id)}" for a in book.authorities
-                             if a.id in clause.limits) + (f". {clause.note}" if clause.note else ""))
-            if clause.note:
-                st.caption(f"Book note: {clause.note}")
-
-            if clause.yearly_budget is not None:
-                used = powers.used_budget(clause.clause, exclude_id=data.get("register_id", ""))
-                left = clause.yearly_budget - used
-                st.progress(min(used / clause.yearly_budget, 1.0) if clause.yearly_budget else 1.0,
-                            text=f"FY {powers.fiscal_year()} budget for clause {clause.clause}: "
-                                 f"Rs. {used:,.0f} approved of Rs. {clause.yearly_budget:,.0f} "
-                                 f"(Rs. {left:,.0f} left)")
-                if doc.total > left:
-                    st.error(f"This noting (Rs. {fmt(doc.total)}) is more than the Rs. {left:,.0f} left in the "
-                             f"yearly budget for clause {clause.clause}.")
-            else:
-                st.caption(f"Clause {clause.clause} has no yearly budget limit.")
+                for c, a in parts:
+                    if book.competent(c, a, rid) is None:
+                        clause = book.get(c)
+                        st.error(f"None of the listed authorities can approve Rs. {fmt(a)} under clause {c}. "
+                                 "Limits: " + ", ".join(f"{x.title} {clause.limit_text(x.id)}"
+                                                        for x in book.authorities if x.id in clause.limits)
+                                 + (f". {clause.note}" if clause.note else ""))
+            for clause_no, amt in parts:
+                clause = book.get(clause_no)
+                if clause.note:
+                    st.caption(f"Book note, clause {clause.clause}: {clause.note}")
+                if clause.yearly_budget is not None:
+                    used = powers.used_budget(clause.clause, exclude_id=rid)
+                    left = clause.yearly_budget - used
+                    st.progress(min(used / clause.yearly_budget, 1.0) if clause.yearly_budget else 1.0,
+                                text=f"FY {powers.fiscal_year()} budget for clause {clause.clause}: "
+                                     f"Rs. {used:,.0f} approved of Rs. {clause.yearly_budget:,.0f} "
+                                     f"(Rs. {left:,.0f} left)")
+                    if amt > left:
+                        st.error(f"Rs. {fmt(amt)} under clause {clause.clause} is more than the Rs. {left:,.0f} "
+                                 "left in its yearly budget.")
+                else:
+                    st.caption(f"Clause {clause.clause} has no yearly budget limit.")
     st.session_state[f"{kind}_data"] = data
     doc = model_cls.model_validate(data)
 
@@ -506,9 +546,9 @@ if st.button("📝 Make DOCX + PDF", type="primary"):
     with st.spinner("Making DOCX…"):
         docx_path = build(doc, base.with_suffix(".docx"))
     if kind == "noting":
-        auth_id = doc.authority or (getattr(book.competent(doc.clause, doc.total, doc.register_id), "id", ""))
+        auth_id = getattr(powers.approver(book, doc.clause_parts(), doc.authority, doc.register_id), "id", "")
         doc.register_id = data["register_id"] = powers.record(
-            doc.register_id, clause=doc.clause, authority=auth_id, amount=doc.total,
+            doc.register_id, parts=doc.clause_parts(), authority=auth_id, amount=doc.total,
             subject=doc.subject, file=str(Path(docx_path).relative_to(OUT)))
     base.with_suffix(".json").write_text(doc.model_dump_json(indent=2), encoding="utf-8")
     pdf_path = None
