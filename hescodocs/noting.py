@@ -60,8 +60,8 @@ def _text_runs(p_el):
 # On a one-page noting the space left on the page is shared out between MIN and MAX;
 # when even MIN doesn't fit on one page, DEFAULT is used and the noting runs onto the next page.
 SUP_MIN, SUP_MAX, SUP_DEFAULT = 24, 56, 36
-STEP_MIN, STEP_MAX, STEP_DEFAULT = 34, 90, 56
-BOTTOM_SAFETY = 10    # pt kept free above the bottom margin, so rounding never pushes a line over
+STEP_MIN, STEP_MAX, STEP_DEFAULT = 30, 90, 40
+BOTTOM_SAFETY = 1    # pt kept free above the bottom margin, so rounding never pushes a line over
 
 
 def _plain(el) -> str:
