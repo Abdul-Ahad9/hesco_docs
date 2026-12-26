@@ -42,6 +42,9 @@ def tidy(text: str) -> str:
     t = re.sub(r"\( +", "(", t)
     t = re.sub(r"([,;])(?=[A-Za-z])", r"\1 ", t)
     t = re.sub(r"\binfront of\b", "in front of", t)
+    t = re.sub(r"\b([A-Za-z]{2,}) \1\b(?!-)", lambda m: m.group(0) if m.group(1).lower() in ("that", "had")
+               else m.group(1), t)                      # "the the" -> "the"
+    t = re.sub(r"\bRs\.?\s*(?=\d)", "Rs. ", t)
     t = re.sub(r"\.{2,}(?=\**$)", ".", t)
     m = re.match(r"^(\**)([a-z])", t)
     if m:

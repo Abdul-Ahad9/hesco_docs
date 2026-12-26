@@ -12,11 +12,10 @@ from docx.shared import Cm, Pt
 
 from .docx_utils import parse_markup
 from .models import LabourReceipt
-from .money import amount_in_words, fmt, fmt_qty
+from .money import amount_in_words, fmt
 
 SERIF = "Times New Roman"
 SANS = "Arial"
-BLANK = "____________________"
 
 
 def _roman(n: int) -> str:
@@ -66,7 +65,7 @@ def _borders(table):
     tbl_pr.append(borders)
 
 
-def _cell(cell, text, bold=False, align=WD_ALIGN_PARAGRAPH.LEFT, size=9):
+def _cell(cell, text, bold=False, align=WD_ALIGN_PARAGRAPH.LEFT, size=9.5):
     cell.text = ""
     p = cell.paragraphs[0]
     p.alignment = align
@@ -74,6 +73,53 @@ def _cell(cell, text, bold=False, align=WD_ALIGN_PARAGRAPH.LEFT, size=9):
     p.paragraph_format.space_before = Pt(1)
     _font(p.add_run(text), SANS, size, bold=bold)
     cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+
+
+def _row_flags(row, header=False):
+    """Rows never split across pages; the heading row repeats on the next page."""
+    trpr = row._tr.get_or_add_trPr()
+    trpr.append(OxmlElement("w:cantSplit"))
+    if header:
+        trpr.append(OxmlElement("w:tblHeader"))
+
+
+def _table(doc, data: LabourReceipt):
+    """Payment details. The Period column appears only when dates are given for some row."""
+    C, L = WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.LEFT
+    period = any(r.period.strip() for r in data.rows)
+    cols = [("S. No.", 1.4, C), ("Description of Work", 5.0, L), ("Quantity", 4.6, C),
+            ("Rate (Rs.)", 2.6, C), ("Amount (Rs.)", 2.9, C)]
+    if period:
+        cols = [("S. No.", 1.5, C), ("Description of Work", 3.5, L), ("Period", 2.4, C),
+                ("Quantity", 4.6, C), ("Rate (Rs.)", 2.1, C), ("Amount (Rs.)", 2.6, C)]
+    widths = [Cm(w) for _, w, _ in cols]
+    t = doc.add_table(rows=1, cols=len(cols))
+    t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    t.autofit = False
+    _borders(t)
+    for gc, w in zip(t._tbl.tblGrid.findall(qn("w:gridCol")), widths):
+        gc.set(qn("w:w"), str(int(w.twips)))
+    _row_flags(t.rows[0], header=True)
+    for c, (head, _, _), w in zip(t.rows[0].cells, cols, widths):
+        _cell(c, head, bold=True, align=C)
+        c.width = w
+    for n, row in enumerate(data.rows, 1):
+        r = t.add_row()
+        _row_flags(r)
+        vals = [_roman(n), row.description, row.quantity_text, fmt(row.rate), fmt(row.amount)]
+        if period:
+            vals.insert(2, row.period.strip() or "-")
+        for c, v, (_, _, al), w in zip(r.cells, vals, cols, widths):
+            _cell(c, v, align=al)
+            c.width = w
+    r = t.add_row()
+    _row_flags(r)
+    cs, last = r.cells, len(cols) - 1
+    merged = cs[0].merge(cs[last - 1])
+    _cell(merged, "Total Amount Received (Rs.)", bold=True, align=WD_ALIGN_PARAGRAPH.RIGHT)
+    _cell(cs[last], fmt(data.total), bold=True, align=C)
+    merged.width = Cm(sum(w.cm for w in widths[:-1]))
+    cs[last].width = widths[-1]
 
 
 def build_labour_receipt(data: LabourReceipt, out_path: str | Path) -> Path:
@@ -92,56 +138,32 @@ def build_labour_receipt(data: LabourReceipt, out_path: str | Path) -> Path:
     date = data.date.strip() or "___ / ___ / 20___"
     _para(doc, f"**Date: {date}**", space_after=18)
 
-    cnic = data.cnic.strip() or "________________"
-    body = (f"I, **{data.receiver_name} S/o {data.father_name}** bearing **CNIC: {cnic}**, "
-            f"hereby acknowledge receipt of **Rs. {fmt(total)} ({amount_in_words(total)})** from "
-            f"**{data.payer_text}**, against the **labour charges** for {data.work_text.rstrip('.,: ')}, "
-            f"**as detailed below:**")
-    _para(doc, body, line=1.5, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=2)
-    _para(doc, "**Payment Details**", name=SANS, size=10, space_after=6)
+    cnic = data.cnic.strip() or "____________________"
+    work = data.work_text.strip().rstrip(".,:; ")
+    body = (f"I, **{data.receiver_name} S/o {data.father_name}**, holder of **CNIC No. {cnic}**, "
+            f"hereby acknowledge having received a sum of **Rs. {fmt(total)} ({amount_in_words(total)})** from "
+            f"**{data.payer_text}**, on account of **labour charges** for {work}")
+    body += ", **as detailed below:**" if data.has_table else "."
+    _para(doc, body, line=1.5, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=6)
+    if data.has_table:
+        p = _para(doc, "**Payment Details**", name=SANS, size=10, space_after=6)
+        p.paragraph_format.keep_with_next = True
+        _table(doc, data)
+        _para(doc, "", space_after=12)
 
-    widths = [Cm(1.4), Cm(5.0), Cm(4.6), Cm(2.6), Cm(2.9)]
-    t = doc.add_table(rows=1, cols=5)
-    t.alignment = WD_TABLE_ALIGNMENT.CENTER
-    t.autofit = False
-    _borders(t)
-    for gc, w in zip(t._tbl.tblGrid.findall(qn("w:gridCol")), widths):
-        gc.set(qn("w:w"), str(int(w.twips)))
-    for c, h, w in zip(t.rows[0].cells, ["S. No", "Description of Work", "Quantity", "Rate (Rs.)",
-                                         "Amount (Rs.)"], widths):
-        _cell(c, h, bold=True, align=C)
-        c.width = w
-    for n, row in enumerate(data.rows, 1):
-        lab = "Labourer" if row.labourers == 1 else "Labourers"
-        day = "Day" if row.days == 1 else "Days"
-        cs = t.add_row().cells
-        vals = [_roman(n), row.description, f"{fmt_qty(row.labourers)} {lab} × {fmt_qty(row.days)} {day}",
-                fmt(row.rate), fmt(row.amount)]
-        aligns = [C, WD_ALIGN_PARAGRAPH.LEFT, C, C, C]
-        for c, v, a, w in zip(cs, vals, aligns, widths):
-            _cell(c, v, align=a)
-            c.width = w
-    cs = t.add_row().cells
-    _cell(cs[0], "")
-    merged = cs[1].merge(cs[3])
-    _cell(merged, "Total Amount Received", bold=True)
-    _cell(cs[4], fmt(total), bold=True, align=C)
-    cs[0].width = widths[0]
-    merged.width = Cm(sum(w.cm for w in widths[1:4]))
-    cs[4].width = widths[4]
-
-    _para(doc, "", space_after=18)
-    _para(doc, "The above-mentioned amount has been received in full against the labour work "
-               "carried out at the above-mentioned location.", space_after=6)
-    _para(doc, "**This receipt is issued for record and official purposes.**", space_after=48)
-
-    _para(doc, "**Receiver’s Signature:** _______________________", space_after=8)
-    _para(doc, f"**Name:** {data.receiver_name}", space_after=8)
-    _para(doc, f"**S/O:** {data.father_name}", space_after=8)
-    _para(doc, f"**CNIC No:** {data.cnic.strip() or '_______________________'}", space_after=60)
-
-    _para(doc, "**Payer’s Signature:** _______________________", space_after=8)
-    _para(doc, f"**Name:** {data.payer_signature_name}", space_after=8)
+    tail = [
+        _para(doc, "The above-mentioned amount has been received in full against the labour work carried out "
+                   "at the said location.", space_after=6, align=WD_ALIGN_PARAGRAPH.JUSTIFY),
+        _para(doc, "**This receipt is issued for record and official purposes.**", space_after=44),
+        _para(doc, "**Receiver’s Signature / Thumb Impression:** _______________________", space_after=8),
+        _para(doc, f"**Name:** {data.receiver_name}", space_after=8),
+        _para(doc, f"**S/o:** {data.father_name}", space_after=8),
+        _para(doc, f"**CNIC No.:** {data.cnic.strip() or '_______________________'}", space_after=50),
+        _para(doc, "**Payer’s Signature:** _______________________", space_after=8),
+        _para(doc, f"**Name:** {data.payer_signature_name}", space_after=8),
+    ]
+    for p in tail[:-1]:
+        p.paragraph_format.keep_with_next = True   # signatures never land alone on a second page
 
     out_path = Path(out_path)
     doc.save(str(out_path))

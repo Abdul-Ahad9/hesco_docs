@@ -211,12 +211,17 @@ def fiscal_year(d: dt.date | None = None) -> str:
     return f"{start}-{(start + 1) % 100:02d}"
 
 
-def fy_of(entry: dict) -> str:
-    when = entry.get("approved_on") or entry.get("created", "")[:10]
+def iso_date(text) -> Optional[dt.date]:
+    """'2026-12-01' -> date; None for anything else (older registers may hold 'NaT')."""
     try:
-        return fiscal_year(dt.date.fromisoformat(when))
+        return dt.date.fromisoformat(str(text or "")[:10])
     except ValueError:
-        return ""
+        return None
+
+
+def fy_of(entry: dict) -> str:
+    d = iso_date(entry.get("approved_on")) or iso_date(entry.get("created"))
+    return fiscal_year(d) if d else ""
 
 
 # ---------------------------------------------------------------- register
