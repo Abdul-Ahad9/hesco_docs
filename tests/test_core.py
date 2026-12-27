@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from docx import Document
 
-from hescodocs import DOC_TYPES, HandReceipt, LabourReceipt, Noting, extract, library, powers, wording
+from hescodocs import DOC_TYPES, HandReceipt, LabourReceipt, Noting, library, powers, wording
 from hescodocs.money import amount_in_words, fmt, to_number
 
 EX = Path(__file__).resolve().parent.parent / "examples"
@@ -113,14 +113,6 @@ def test_nice_case():
         "Approval for Repair of 1 HP Motor at Flat No. D-37, 132 KV Colony, HESCO"
 
 
-def test_polish_keeps_figures():
-    def ask(contents, schema, *_):
-        return schema(texts=["The pump requires repair for {AMOUNT}.", "The cost is Rs. 9,000."])
-    new, notes = extract.polish(["pump need repair of {AMOUNT}", "cost is Rs. 8,000"], ask=ask)
-    assert new == ["The pump requires repair for {AMOUNT}.", "cost is Rs. 8,000"] and len(notes) == 1
-
-
-# ---------------------------------------------------------------- saved documents
 def test_save_edit_version_delete_restore(out):
     m = Noting(**load("noting_pump_16500"))
     a, err = library.save("noting", m, out=out)

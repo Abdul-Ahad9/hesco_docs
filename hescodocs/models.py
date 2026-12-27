@@ -75,6 +75,12 @@ class Noting(BaseModel):
     paragraphs_after: List[str] = Field(
         description="Numbered paragraphs after the table. Use {AMOUNT} / {AMOUNT_SHORT} tokens for the total.")
 
+    prepared_by: str = Field(default="Supervisor (Civil)", description="Leave the default.")
+    signatories: List[str] = Field(
+        default_factory=list,
+        description="Leave empty: the app lists the officers up to the approving authority.")
+    compact: bool = Field(default=False, description="Always false.")   # tighter rows and margin, to save space
+
     @model_validator(mode="before")
     @classmethod
     def _old_single_clause(cls, v):
@@ -168,6 +174,11 @@ class LabourReceipt(BaseModel):
     rows: List[LabourRow]
     table: str = Field(default="auto", description="Always 'auto'")   # auto / yes / no
     payer_signature_name: str = Field(default="Nazir Ahmed (Civil Supervisor)")
+    statement: str = Field(
+        default="The above-mentioned amount has been received in full against the labour work carried out at the "
+                "said location.", description="Leave the default.")
+    closing: str = Field(default="This receipt is issued for record and official purposes.",
+                         description="Leave the default.")
 
     @property
     def total(self) -> float:

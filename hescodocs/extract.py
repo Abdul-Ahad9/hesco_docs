@@ -1,24 +1,20 @@
-"""Photos of handwritten pages / bills -> structured data, using the Gemini API (free tier).
+"""Photos of handwritten pages / bills -> structured data.
 
-Gemini only reads and drafts. It never decides totals: amounts are recomputed
+The AI reads the pages (llm.py: job "scan"); writer.py turns a noting into finished prose. It never decides totals: amounts are recomputed
 by the generators from quantity x rate.
 """
 from __future__ import annotations
 
-import json
-import os
-import re
-import time
 from pathlib import Path
 from typing import List, Tuple, Type
 
 from pydantic import BaseModel, Field, create_model
 
+from . import llm
 from .models import HandReceipt, LabourReceipt, Noting
 from .powers import load_book
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
-DEFAULT_MODEL = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
 
 COMMON = """
 You are helping a Civil Supervisor at HESCO (Hyderabad Electric Supply Company, WAPDA),
@@ -144,6 +140,8 @@ def _wrapper(model: Type[BaseModel]) -> Type[BaseModel]:
         f"{model.__name__}Extraction",
         data=(model, ...),
         warnings=(List[str], Field(description="Things you could not read clearly or had to guess")),
+        transcript=(str, Field(description="Everything written on the page(s), word for word, including notes in "
+                                           "the margin. Empty if there is no page.")),
     )
 
 
@@ -162,122 +160,41 @@ def build_prompt(kind: str, extra_instructions: str = "") -> str:
     prompt += "\n\n" + "\n\n".join(examples)
     if extra_instructions.strip():
         prompt += f"\n\nExtra instructions from the user (follow these):\n{extra_instructions.strip()}"
-    prompt += ('\n\nNow read the attached photo(s) and return JSON: {"data": {...}, "warnings": [...]}')
+    prompt += ('\n\nNow read the attached photo(s) and return JSON: {"data": {...}, "warnings": [...], "transcript": "..."}')
     return prompt
 
 
-class _Texts(BaseModel):
-    texts: List[str]
+def build_text_prompt(kind: str, notes: str) -> str:
+    """Same task, but the case is described in words instead of on a photo."""
+    return build_prompt(kind).rsplit("Now read the attached photo(s)", 1)[0] + (
+        "The user describes the case in their own words below, possibly in Urdu, Sindhi or Roman Urdu. "
+        "Fill the document from it in English. Leave out what is not given and list it in warnings.\n\n"
+        f"USER'S DESCRIPTION:\n{notes}")
 
 
-def _generate(contents, schema: Type[BaseModel], api_key: str | None, model_name: str | None):
-    """One Gemini call returning JSON. Retries when Google is busy, and without the schema for
-    models that reject complex schemas."""
-    from google import genai
-    from google.genai import types
-
-    api_key = api_key or os.environ.get("GEMINI_API_KEY")
-    if not api_key:
-        raise RuntimeError("No Gemini API key. Add it on the Settings page or put GEMINI_API_KEY=... in .env.")
-    client = genai.Client(api_key=api_key)
-    contents = [types.Part.from_bytes(data=c[0], mime_type=c[1]) if isinstance(c, tuple) else c for c in contents]
-    use_schema = True
-    for attempt in range(4):
-        config = types.GenerateContentConfig(response_mime_type="application/json", temperature=0.2,
-                                             response_schema=schema if use_schema else None)
-        try:
-            resp = client.models.generate_content(model=model_name or DEFAULT_MODEL, contents=contents,
-                                                  config=config)
-            if not resp.text:
-                raise RuntimeError("Gemini returned an empty answer. Try again, or use a clearer photo.")
-            return schema.model_validate(json.loads(resp.text))
-        except Exception as e:
-            code = getattr(e, "code", None)
-            if use_schema and "schema" in str(e).lower():
-                use_schema = False
-            elif code in (429, 500, 503) and attempt < 3:
-                time.sleep(2 * 2 ** attempt)
-            elif code == 429:
-                raise RuntimeError("The free Gemini limit is used up for now. Wait a minute (or until tomorrow), "
-                                   "or choose another model on the Settings page.") from e
-            else:
-                raise
-    raise RuntimeError("Gemini did not answer. Please try again.")
-
-
-# ---------------------------------------------------------------- improve wording
-POLISH = """
-You edit official English for the office file of HESCO, a Pakistani public-sector company.
-Improve the wording of each text below: correct grammar, spelling, articles and tense; make it formal, precise,
-impersonal and concise, as in a well-written Government of Pakistan office noting.
-Strict rules:
-- Do NOT add, remove or change any fact, name, place, number, amount, date, clause, quantity or unit.
-- Keep every token in curly braces, e.g. {AMOUNT} or {AUTHORITY}, exactly once where it belongs, and keep
-  the phrases "Clause {CLAUSE}" and "accord approval for {NATURE}" word for word. Keep **bold** markers.
-- Never "I", "we", "you", "our". No contractions, no flowery language, no exaggeration.
-- Keep a text in UPPER CASE if it is in UPPER CASE. If a text is already good, return it unchanged.
-- Return JSON {"texts": [...]} with exactly the same number of texts, in the same order.
-"""
-
-
-def facts(text: str):
-    """Everything in a text that rewording must not change: numbers and {TOKENS}."""
-    return sorted(re.findall(r"\{[A-Z_]+\}|\d+(?:[.,]\d+)*", text or ""))
-
-
-def polish(texts: List[str], api_key: str | None = None, model_name: str | None = None,
-           extra_instructions: str = "", ask=None):
-    """Improve the wording of several texts. -> (new texts, notes). A rewrite that changes a number,
-    amount or {TOKEN} is thrown away and the original kept."""
-    prompt = POLISH
-    if extra_instructions.strip():
-        prompt += f"\nExtra instructions from the user:\n{extra_instructions.strip()}\n"
-    prompt += "\nTexts:\n" + json.dumps({"texts": texts}, ensure_ascii=False, indent=1)
-    new = (ask or _generate)([prompt], _Texts, api_key, model_name).texts
-    if len(new) != len(texts):
-        raise RuntimeError("Gemini returned a different number of paragraphs, so nothing was changed. Try again.")
-    out, notes = [], []
-    for old, n in zip(texts, new):
-        n = " ".join(n.split())
-        if not n or facts(old) != facts(n):
-            out.append(old)
-            if n != old:
-                notes.append(f"Kept your wording of “{old[:60]}…”: the rewrite changed a figure.")
-        else:
-            out.append(n)
-    return out, notes
-
-
-def extract(kind: str, images: List[Tuple[bytes, str]], api_key: str | None = None,
-            model_name: str | None = None, extra_instructions: str = ""):
-    """images: list of (bytes, mime_type). Returns (data_model_instance, warnings)."""
-    wrapper = _wrapper(KINDS[kind][0])
-    parsed = _generate([*images, build_prompt(kind, extra_instructions)], wrapper, api_key, model_name)
-    data, warnings = parsed.data, list(parsed.warnings)
-    if kind == "noting":
-        data.authority, data.register_id = "", ""
-        book = load_book()
-        for c in data.clause_list:
-            if not book.get(c):
-                warnings.append(f"Gemini suggested clause '{c}', which is not in financial_powers.json")
-    elif kind == "labour":
-        data.table = "auto"
+def extract(kind: str, images: List[Tuple[bytes, str]], extra_instructions: str = "", notes: str = ""):
+    """Photos (and / or a description) -> (document, warnings, transcript of the pages)."""
+    if images:
+        prompt = build_prompt(kind, "\n".join(x for x in (extra_instructions, notes) if x.strip()))
+        got = llm.ask("scan", prompt, _wrapper(KINDS[kind][0]), images)
     else:
+        got = llm.ask("write", build_text_prompt(kind, "\n".join([notes, extra_instructions])),
+                      _wrapper(KINDS[kind][0]))
+    data, warnings = got.data, list(got.warnings)
+    keep = {"noting": {"authority": "", "register_id": "", "compact": False, "signatories": []},
+            "labour": {"table": "auto"}, "voucher": {"subtotals": False}}[kind]
+    for k, v in keep.items():
+        setattr(data, k, v)
+    for f in ("statement", "closing", "prepared_by"):     # fixed wording, never the AI's
+        if f in type(data).model_fields:
+            setattr(data, f, type(data).model_fields[f].default)
+    if kind == "noting":
+        book = load_book()
+        unknown = [c for c in data.clause_list if not book.get(c)]
+        if unknown:
+            warnings.append(f"Clause {', '.join(unknown)} is not in the Book of Financial Powers.")
+    elif kind == "voucher":
         for g in data.groups:
             g.register_id = ""
         data = data.merged()
-    return data, warnings
-
-
-def list_models(api_key: str | None = None) -> List[str]:
-    """Gemini models available to this key that can read images (for the settings dropdown)."""
-    from google import genai
-    client = genai.Client(api_key=api_key or os.environ.get("GEMINI_API_KEY"))
-    names = []
-    for m in client.models.list():
-        actions = getattr(m, "supported_actions", None) or []
-        name = m.name.replace("models/", "")
-        if "generateContent" in actions and "gemini" in name and not any(
-                x in name for x in ("tts", "image", "embedding", "audio", "live")):
-            names.append(name)
-    return sorted(names)
+    return data, warnings, got.transcript
