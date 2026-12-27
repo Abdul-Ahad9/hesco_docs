@@ -22,7 +22,7 @@ from typing import List
 
 from pydantic import BaseModel, Field, model_validator
 
-from .money import to_number
+from .money import fmt_qty, to_number
 
 
 # ---------------------------------------------------------------- Noting sheet
@@ -116,15 +116,42 @@ class Noting(BaseModel):
 
 
 # ------------------------------------------------- Labour payment hand receipt
+# Units that are not counted in days and never take a plural "s".
+WORK_UNITS = ("Job", "Trip", "Rft", "Sft", "Cft", "Kg", "Bag", "Lump Sum")
+WORKERS = ("Labourer", "Mason", "Helper", "Plumber", "Electrician", "Carpenter", "Painter", "Welder")
+_NO_PLURAL = {"rft", "sft", "cft", "kg", "lump sum", "l.s.", "l.s", "rmt", "sqm", "cum"}
+
+
+def plural(unit: str, n: float) -> str:
+    unit = unit.strip()
+    if n == 1 or not unit or unit.lower() in _NO_PLURAL or unit.endswith((".", "s")):
+        return unit
+    return unit + "s"
+
+
 class LabourRow(BaseModel):
     description: str = Field(description="e.g. 'Labour charges' or 'Labour charges (with tools)'")
-    labourers: float = Field(description="Number of labourers")
-    days: float = Field(description="Number of days")
-    rate: float = Field(description="Rate per labourer per day, in rupees")
+    labourers: float = Field(description="Number of labourers (or quantity of work when paid by the job / Rft)")
+    unit: str = Field(
+        default="Labourer",
+        description="Who or what is counted: 'Labourer', 'Mason', 'Helper', 'Plumber', ... for daily-paid "
+                    "persons; 'Job', 'Rft', 'Cft', 'Trip' ... for work paid by quantity")
+    days: float = Field(description="Number of days. 0 when the work is paid by the job or by quantity")
+    rate: float = Field(description="Rate in rupees per person per day, or per unit of work")
+    period: str = Field(default="", description="Dates worked, if written, e.g. '27.10.26 to 28.10.26'. "
+                                                "Otherwise empty")
 
     @property
     def amount(self) -> float:
-        return to_number(self.labourers) * to_number(self.days) * to_number(self.rate)
+        # days = 0 means the row is paid by quantity (a job, Rft, a trip), not per day
+        return to_number(self.labourers) * (to_number(self.days) or 1) * to_number(self.rate)
+
+    @property
+    def quantity_text(self) -> str:
+        """'04 Labourers × 02 Days', '120 Rft', '01 Job'."""
+        n, d = to_number(self.labourers), to_number(self.days)
+        text = f"{fmt_qty(n)} {plural(self.unit or 'Labourer', n)}"
+        return text + (f" × {fmt_qty(d)} {plural('Day', d)}" if d else "")
 
 
 class LabourReceipt(BaseModel):
@@ -139,11 +166,23 @@ class LabourReceipt(BaseModel):
         description="What the labour did and where, starting with a verb-ing phrase, e.g. "
                     "'carrying out excavation and refilling work at 132 KV Colony, Qasimabad'")
     rows: List[LabourRow]
+    table: str = Field(default="auto", description="Always 'auto'")   # auto / yes / no
     payer_signature_name: str = Field(default="Nazir Ahmed (Civil Supervisor)")
 
     @property
     def total(self) -> float:
         return sum(r.amount for r in self.rows)
+
+    @property
+    def has_table(self) -> bool:
+        """'auto': a table whenever there is something to break down (several rows, or persons x days);
+        a single lump-sum payment is stated in the sentence only."""
+        if not self.rows or self.table == "no":
+            return False
+        if self.table == "yes" or len(self.rows) > 1:
+            return True
+        r = self.rows[0]
+        return to_number(r.days) > 0 or to_number(r.labourers) != 1
 
 
 # ------------------------------------------- HESCO hand receipt (voucher / FS)
@@ -156,7 +195,9 @@ class VoucherEntry(BaseModel):
 
 class VoucherGroup(BaseModel):
     description: str = Field(description="The approval / purpose these bills belong to")
-    entries: List[VoucherEntry]
+    entries: List[VoucherEntry] = Field(
+        description="EVERY bill paid under this approval, one entry per bill; usually several, from different firms")
+    register_id: str = Field(default="", description="Leave empty.")   # the noting this approval came from
 
     @property
     def total(self) -> float:
@@ -170,10 +211,29 @@ class HandReceipt(BaseModel):
     sub_division: str = "S/Division -I Civil"
     pay_by_me: str = "Mr. Nazir Ahmed Nizamani / Supervisor (Colony) HESCO Hyd."
     paid_through: str = "the Executive Engineer (CWD) HESCO, Hyderabad"
-    purpose: str = ("For Unforeseen expenditures incurred to meet the routine misc. repair and "
-                    "maintenance works and services are as follows:")
-    groups: List[VoucherGroup]
+    purpose: str = ("Unforeseen expenditure incurred on routine miscellaneous repair and maintenance "
+                    "works and services, as detailed below:")
+    groups: List[VoucherGroup] = Field(description="One group per approval, never one group per bill")
+    subtotals: bool = Field(default=False, description="Always false")
     signatory: str = "Supervisor (Civil)"
+
+    def merged(self) -> "HandReceipt":
+        """Copy in which one approval is one group, however its bills were entered: bills with the same
+        approval text are brought together, and bills with no approval text join the approval above them."""
+        out: List[VoucherGroup] = []
+        for g in self.groups:
+            if not g.entries:
+                continue
+            key = " ".join(g.description.lower().split()).rstrip(".")
+            same = next((o for o in out if " ".join(o.description.lower().split()).rstrip(".") == key), None)
+            if not key and out:
+                same = out[-1]
+            if same:
+                same.entries.extend(g.entries)
+                same.register_id = same.register_id or g.register_id
+            else:
+                out.append(g.model_copy(update={"entries": list(g.entries)}))
+        return self.model_copy(update={"groups": out})
 
     @property
     def total(self) -> float:

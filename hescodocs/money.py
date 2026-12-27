@@ -4,6 +4,7 @@ All arithmetic in the app goes through here so totals are never typed by hand.
 """
 from __future__ import annotations
 
+import math
 import re
 
 _ONES = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
@@ -13,19 +14,20 @@ _TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eigh
 
 
 def to_number(value) -> float:
-    """Parse '1,654/-', 'Rs. 1654', '1654.50', 1654 -> float. Empty -> 0."""
+    """Parse '1,654/-', 'Rs. 1654', '1654.50', 1654 -> float. Empty, NaN (blank table cell) -> 0."""
     if value is None:
         return 0.0
     if isinstance(value, (int, float)):
-        return float(value)
+        return float(value) if math.isfinite(value) else 0.0
     s = str(value).strip()
     s = re.sub(r"(?i)rs\.?", "", s).replace("/-", "").replace(",", "").strip()
     if not s:
         return 0.0
     try:
-        return float(s)
+        x = float(s)
     except ValueError:
         return 0.0
+    return x if math.isfinite(x) else 0.0
 
 
 def _below_thousand(n: int) -> str:
@@ -58,9 +60,7 @@ def int_to_words(n: int) -> str:
 
 def amount_in_words(amount) -> str:
     """24810 -> 'Rupees Twenty-Four Thousand Eight Hundred Ten Only'."""
-    amt = to_number(amount)
-    rupees = int(amt)
-    paisa = int(round((amt - rupees) * 100))
+    rupees, paisa = divmod(int(round(to_number(amount) * 100)), 100)
     text = f"Rupees {int_to_words(rupees)}"
     if paisa:
         text += f" and Paisa {int_to_words(paisa)}"
