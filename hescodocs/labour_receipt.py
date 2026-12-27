@@ -152,9 +152,8 @@ def build_labour_receipt(data: LabourReceipt, out_path: str | Path) -> Path:
         _para(doc, "", space_after=12)
 
     tail = [
-        _para(doc, "The above-mentioned amount has been received in full against the labour work carried out "
-                   "at the said location.", space_after=6, align=WD_ALIGN_PARAGRAPH.JUSTIFY),
-        _para(doc, "**This receipt is issued for record and official purposes.**", space_after=44),
+        _para(doc, data.statement, space_after=6, align=WD_ALIGN_PARAGRAPH.JUSTIFY),
+        _para(doc, data.closing, bold=True, space_after=44),
         _para(doc, "**Receiver’s Signature / Thumb Impression:** _______________________", space_after=8),
         _para(doc, f"**Name:** {data.receiver_name}", space_after=8),
         _para(doc, f"**S/o:** {data.father_name}", space_after=8),

@@ -1,5 +1,5 @@
 # /etc/systemd/system/hesco-docs.service
-# Streamlit listens on 127.0.0.1:8502; nginx (nginx-hesco-docs.conf) serves it gzip-compressed
+# The program listens on 127.0.0.1:8502; nginx (nginx-hesco-docs.conf) serves it gzip-compressed
 # on http://<VPS-IP>:8501.
 [Unit]
 Description=HESCO Document Maker
@@ -9,7 +9,7 @@ After=network.target
 User=hesco
 WorkingDirectory=/opt/hesco-docs
 Environment=HOME=/home/hesco
-ExecStart=/opt/hesco-docs/.venv/bin/streamlit run app.py --server.address 127.0.0.1 --server.port 8502 --server.headless true --browser.gatherUsageStats false
+ExecStart=/opt/hesco-docs/.venv/bin/python -m uvicorn server:app --host 127.0.0.1 --port 8502
 Restart=always
 RestartSec=3
 

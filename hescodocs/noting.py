@@ -21,9 +21,9 @@ TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "noting_templa
 def fill_tokens(text: str, data: Noting, book: powers.Book | None = None) -> str:
     total = data.total
     r = powers.resolve(book or powers.load_book(), data.clause_parts(), data.authority, data.register_id, total)
-    full = f"**Rs. {fmt(total)} ({amount_in_words(total)})**"
-    short = f"**Rs. {fmt(total)} only**"
-    text = text or ""
+    full = f"Rs. {fmt(total)} ({amount_in_words(total)})"
+    short = f"Rs. {fmt(total)} only"
+    text = _bold_amounts(text or "")
     if r["many"]:
         text = re.sub(r"\bClause(\**\s*\{CLAUSE\})", r"Clauses\1", text)
         text = re.sub(r"\bclause(\**\s*\{CLAUSE\})", r"clauses\1", text)
@@ -32,6 +32,13 @@ def fill_tokens(text: str, data: Noting, book: powers.Book | None = None) -> str
     return (text.replace("{AMOUNT_SHORT}", short).replace("{AMOUNT}", full)
             .replace("{CLAUSE}", r["clause"]).replace("{NATURE}", r["nature"])
             .replace("{AUTHORITY}", r["authority"]))
+
+
+def _bold_amounts(text: str) -> str:
+    """Amounts always print bold. Put ** around the amount tokens that are not inside bold text already."""
+    parts = re.split(r"(\*\*.+?\*\*)", text)
+    return "".join(p if p.startswith("**") and p.endswith("**") and len(p) > 4 else
+                   re.sub(r"(\{AMOUNT(?:_SHORT)?\})", r"**\1**", p) for p in parts)
 
 
 def tidy(text: str) -> str:
@@ -64,6 +71,10 @@ def _text_runs(p_el):
 # when even MIN doesn't fit on one page, DEFAULT is used and the noting runs onto the next page.
 SUP_MIN, SUP_MAX, SUP_DEFAULT = 24, 56, 36
 STEP_MIN, STEP_MAX, STEP_DEFAULT = 30, 90, 40
+COMPACT_ROW = 250      # twips: smallest table row with the "compact" setting
+COMPACT_SUP, COMPACT_STEP = 20, 24
+TALL_PAGE = 1580       # pt: Word allows 22 inches
+COMPACT_BOTTOM = 40    # pt: bottom margin with the "compact" setting
 BOTTOM_SAFETY = 1    # pt kept free above the bottom margin, so rounding never pushes a line over
 
 
@@ -87,15 +98,16 @@ def build_noting(data: Noting, out_path: str | Path, template: str | Path = TEMP
     if not paginate or not find_soffice():
         return _build(data, out_path, template)[0]
 
-    out_path, labels = _build(data, out_path, template, spacing=(SUP_MIN, STEP_MIN))
+    low = _minimum(data)
+    out_path, labels = _build(data, out_path, template, spacing=low)
     texts, last_y, bottom = _measure(out_path, labels[-1])
     if len(texts) == 1 and last_y is not None:
         free = last_y - bottom - BOTTOM_SAFETY
-        sup, step = _share(max(free, 0), len(labels) - 1)
+        sup, step = _share(max(free, 0), len(labels) - 1, low)
         _build(data, out_path, template, spacing=(sup, step))
         if len(_pages(out_path)) == 1:
             return out_path
-        _build(data, out_path, template, spacing=(SUP_MIN, STEP_MIN))   # rounding surprise: stay tight
+        _build(data, out_path, template, spacing=low)   # rounding surprise: stay tight
         return out_path
 
     out_path, labels = _build(data, out_path, template)
@@ -111,10 +123,10 @@ def build_noting(data: Noting, out_path: str | Path, template: str | Path = TEMP
     return out_path
 
 
-def _share(free: float, steps: int) -> tuple[float, float]:
+def _share(free: float, steps: int, low: tuple = (SUP_MIN, STEP_MIN)) -> tuple[float, float]:
     """Share `free` points between the Supervisor gap and `steps` equal gaps above SDO, XEN, ...
     Each gap grows by the same amount until it reaches its maximum."""
-    sup, step, left = float(SUP_MIN), float(STEP_MIN), free
+    sup, step, left = float(low[0]), float(low[1]), free
     for _ in range(2):                    # second round hands on what a capped gap couldn't take
         open_sup, open_step = sup < SUP_MAX, steps > 0 and step < STEP_MAX
         share = left / ((1 if open_sup else 0) + (steps if open_step else 0) or 1)
@@ -200,6 +212,30 @@ def _continued_subject(subject_p):
     return p
 
 
+def page_count(data: Noting) -> tuple[int, float]:
+    """(pages, points of height by which it is too long for one page). Needs LibreOffice.
+    The height is taken from a trial on a very tall page, so signatures and their signing space count too."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        pages = len(_pages(build_noting(data, Path(tmp) / "n.docx")))
+        if pages == 1:
+            return 1, 0
+        path, labels = _build(data, Path(tmp) / "tall.docx", spacing=_minimum(data))
+        doc = Document(str(path))
+        extra = Pt(TALL_PAGE) - doc.sections[0].page_height
+        doc.sections[0].page_height = Pt(TALL_PAGE)
+        doc.save(str(path))
+        texts, last_y, bottom = _measure(path, labels[-1])
+    if len(texts) > 1 or last_y is None:
+        return pages, float(TALL_PAGE)
+    return pages, max(extra / 12700 - (last_y - bottom) + BOTTOM_SAFETY + 3, 1)   # 3: below the baseline
+
+
+def _minimum(data: Noting) -> tuple[float, float]:
+    """Smallest signing space (above the Supervisor, above each officer)."""
+    return (COMPACT_SUP, COMPACT_STEP) if data.compact else (SUP_MIN, STEP_MIN)
+
+
 def _build(data: Noting, out_path: str | Path, template: str | Path = TEMPLATE,
            split_before: str | None = None,
            spacing: tuple[float, float] | None = None) -> tuple[Path, list[str]]:
@@ -208,6 +244,9 @@ def _build(data: Noting, out_path: str | Path, template: str | Path = TEMPLATE,
     body = doc.element.body
     els = list(body)
     subject_p, p1, p2, intro_p, table, a1, a2, a3, a4 = els[0:9]
+
+    if data.compact:
+        doc.sections[0].bottom_margin = Pt(COMPACT_BOTTOM)
 
     # ---- subject line (keeps the margin lines drawn in this paragraph)
     runs = _text_runs(subject_p)
@@ -269,7 +308,10 @@ def _build(data: Noting, out_path: str | Path, template: str | Path = TEMPLATE,
         for e in sig:
             if not _plain(e):
                 body.remove(e)
-        chain = powers.signature_chain(book, data.clause_parts(), data.authority, data.register_id)
+        chain = [x.strip() for x in data.signatories if x.strip()] or powers.signature_chain(
+            book, data.clause_parts(), data.authority, data.register_id)
+        if data.prepared_by.strip() and data.prepared_by.strip() != _plain(labels[0]):
+            du.set_paragraph(labels[0], data.prepared_by.strip())
         if chain and len(labels) >= 2:
             # rebuild the numbered titles from the template's SDO line, up to the approving authority
             proto_label = copy.deepcopy(labels[1])
@@ -352,6 +394,17 @@ def _fill_table(table, data: Noting):
             du.set_cell(c[2], fmt(sec.total))
             _fit_row(tr)
             table.append(tr)
+
+    if data.compact:
+        for h in table.iter(qn("w:trHeight")):
+            h.set(qn("w:val"), str(min(int(h.get(qn("w:val"))), COMPACT_ROW)))
+            h.set(qn("w:hRule"), "atLeast")
+        for sp in table.iter(qn("w:spacing")):
+            if sp.getparent().tag == qn("w:pPr"):
+                sp.set(qn("w:before"), "0")
+                sp.set(qn("w:after"), "0")
+                sp.set(qn("w:line"), "240")
+                sp.set(qn("w:lineRule"), "auto")
 
     tr = copy.deepcopy(proto_grand)
     c = du.cells(tr)
